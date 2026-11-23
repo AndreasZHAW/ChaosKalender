@@ -970,7 +970,7 @@ const HOLIDAYS_2026 = {
    als [startISO, endISO, Name] */
 const SCHOOL_HOLIDAYS = [
   ['2026-10-03','2026-10-18','Herbstferien'],
-  ['2026-12-21','2027-01-02','Weihnachtsferien'],
+  ['2026-12-19','2027-01-03','Weihnachtsferien'],
   ['2027-02-13','2027-02-28','Sportferien'],
   ['2027-04-26','2027-05-08','Frühlingsferien'],
   ['2027-07-19','2027-08-21','Sommerferien'],
@@ -994,6 +994,15 @@ const SCHOOL_EVENTS = [
   {date:'2026-09-24', time:'', title:'Stufensporttag (Zeit noch offen)', who:'mischa'},
   {date:'2026-11-12', time:'', title:'Nationaler Zukunftstag (freiwillig)', who:'mischa'},
   {date:'2026-11-13', time:'abends', von:'18:00', bis:'21:00', title:'Erzählabend (freiwillig, Zeit offen)', who:'mischa'},
+  // Janosch, 4. Klasse (Mitteilung vom 23.11.2026)
+  {date:'2026-11-23', time:'08:20–09:50', von:'08:20', bis:'09:50', title:'Kerzenziehen im Oetikergut', who:'janosch'},
+  {date:'2026-11-24', time:'08:20–11:50', von:'08:20', bis:'11:50', title:'Besuchsmorgen', who:'janosch'},
+  {date:'2026-11-30', time:'09:05–09:50', von:'09:05', bis:'09:50', title:'Verkehrskundeunterricht', who:'janosch'},
+  {date:'2026-12-10', time:'Zeit siehe separate Info', title:'Weihnachtskonzert, reformierte Kirche', who:'janosch'},
+  {date:'2026-12-18', time:'06:30–09:30', von:'06:30', bis:'09:30', title:'Schulsilvester (obligatorisch)', who:'janosch'},
+  // Infos für die Eltern
+  {date:'2026-11-26', time:'', title:'Elternratssitzung (Themen bei Bedarf an Marija oder Hélène melden)', who:'eltern'},
+  {date:'2026-11-30', time:'', title:'Frist Tagesbetreuung 2. Semester (ab 1.2.2027): Anmeldung/Änderung/Abmeldung – siehe Elterninfo 10.11.', who:'eltern'},
 ];
 /* Klassenlager Mischa: Mo 7.6.–Fr 11.6.2027, ganze Woche inkl. Nächte */
 const CAMP_MISCHA = ['2027-06-07','2027-06-11'];
@@ -1227,7 +1236,8 @@ function getSondertageFuerTag(iso){
   SCHOOL_EVENTS.filter(ev=>ev.date===iso).forEach(ev=>{
     const von = zeitZuStunden(ev.von), bis = zeitZuStunden(ev.bis);
     const mitZeit = von !== null && bis !== null && bis > von;
-    out.push({titel: ev.title, zeit: ev.time || '', von: mitZeit ? von : null, bis: mitZeit ? bis : null,
+    const vorsatz = ev.who==='janosch' ? 'Janosch: ' : ev.who==='mischa' ? 'Mischa: ' : ev.who==='eltern' ? 'Eltern-Info: ' : '';
+    out.push({titel: vorsatz + ev.title, zeit: ev.time || '', von: mitZeit ? von : null, bis: mitZeit ? bis : null, who: ev.who || '',
               zeitText: mitZeit ? (ev.von + '–' + ev.bis) : (ev.time || '')});
   });
   return out;
@@ -1282,7 +1292,9 @@ function renderMehrtaegigLinienHtml(iso, startHour, px){
   getSondertageFuerTag(iso).forEach(sd=>{
     const text = sd.titel + (sd.zeitText ? ' · ' + sd.zeitText : '');
     const r = sd.von !== null ? [sd.von, sd.bis] : [0,24];
-    balken(r, '#7B5EA7', 'special', sd.titel, escapeHtml(text), `event.stopPropagation(); alert(${jsArg(text)})`);
+    const kf = sd.who==='janosch' ? ['#7E93A8','background:var(--janosch-bg);color:#46596D;border-color:var(--janosch);']
+             : sd.who==='mischa' ? ['#A68B6D','background:var(--mischa-bg);color:#6E5539;border-color:var(--mischa);'] : null;
+    balken(r, kf ? kf[0] : '#7B5EA7', 'special', sd.titel, escapeHtml(text), `event.stopPropagation(); alert(${jsArg(text)})`, kf ? kf[1] : undefined);
   });
 
   getMehrtaegigeTermineFuerTag(iso).forEach(ev=>{
@@ -3525,7 +3537,7 @@ function renderAllColumns(){
     // Sondertermine
     let evCell = '';
     SCHOOL_EVENTS.filter(ev=>ev.date===iso).forEach(ev=>{
-      evCell += `<span class="chip hol">${ev.title}${ev.time?' · '+ev.time:''}</span>`;
+      evCell += `<span class="chip hol">${ev.who==='janosch'?'Janosch: ':ev.who==='mischa'?'Mischa: ':ev.who==='eltern'?'Eltern-Info: ':''}${ev.title}${ev.time?' · '+ev.time:''}</span>`;
     });
     html += `<td>${evCell||'–'}</td>`;
 
@@ -3535,7 +3547,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v93 · 18.11.2026';
+const APP_VERSION = 'v94 · 23.11.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3556,7 +3568,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=93').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=94').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
