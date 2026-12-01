@@ -105,6 +105,7 @@
   .swipe-head{cursor:pointer;}
   .swipe-dow{font-size:12px; line-height:14px; color:var(--ink-soft);}
   .swipe-daynum{font-size:16px; line-height:20px; font-weight:700;}
+  .jahr-klein{font-size:0.68em; font-weight:400; opacity:0.6; letter-spacing:0; white-space:nowrap;}
   .swipe-holtag{font-size:10px; line-height:13px; margin-top:3px; color:var(--holiday-text); font-weight:700;}
   .swipe-body{position:relative;}
   .multi-line{position:absolute; width:6px; z-index:4; border-radius:2px; cursor:pointer;}
@@ -1030,6 +1031,37 @@ function hilfeToggle(e, btn){
   else if(r.right > vw - 8) shift = (vw - 8) - r.right;
   pop.style.left = (-120 + shift) + 'px';
 }
+/* Jahreszahl: wird mit einem unsichtbaren Marker (⁠) an Datumstexte
+   gehängt und danach im Bildschirm automatisch klein dargestellt. In
+   Meldungen (alert/confirm) erscheint sie normal. */
+function jahrSuffix(d){ return ' ⁠' + (d instanceof Date ? d : new Date(String(d)+'T00:00:00')).getFullYear(); }
+function jahrKleinMachen(wurzel){
+  if(!wurzel || !document.createTreeWalker) return;
+  const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT, {acceptNode: n => n.nodeValue.indexOf('⁠') >= 0 && !(n.parentNode && n.parentNode.closest && n.parentNode.closest('textarea,input,script,style,option,.jahr-klein')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const liste = []; let n; while((n = w.nextNode())) liste.push(n);
+  liste.forEach(t=>{
+    const teile = t.nodeValue.split(/⁠(\d{4})/);
+    if(teile.length < 2) return;
+    const frag = document.createDocumentFragment();
+    teile.forEach((x,i)=>{
+      if(i % 2){ const sp = document.createElement('span'); sp.className = 'jahr-klein'; sp.textContent = x; frag.appendChild(sp); }
+      else if(x) frag.appendChild(document.createTextNode(x));
+    });
+    t.parentNode.replaceChild(frag, t);
+  });
+}
+(function(){
+  let geplant = false;
+  const start = ()=>{
+    jahrKleinMachen(document.body);
+    if(typeof MutationObserver === 'undefined') return;
+    new MutationObserver(()=>{
+      if(geplant) return; geplant = true;
+      requestAnimationFrame(()=>{ geplant = false; jahrKleinMachen(document.body); });
+    }).observe(document.body, {childList:true, subtree:true, characterData:true});
+  };
+  if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
 function isoDate(d){
   // WICHTIG: NICHT d.toISOString() verwenden – das rechnet in UTC um.
   // Die Schweiz liegt vor UTC (UTC+1/+2), daher würde Mitternacht lokal
@@ -1836,6 +1868,7 @@ function fmtPeriodLabel(){
   if(currentView==='woche'){
     const start = startOfWeek(currentDate);
     const end = new Date(start); end.setDate(end.getDate()+6);
+    if(start.getFullYear() !== end.getFullYear()) return `${start.getDate()}. ${start.toLocaleDateString('de-CH',{month:'short'})} ${start.getFullYear()} – ${end.getDate()}. ${end.toLocaleDateString('de-CH',{month:'short'})} ${end.getFullYear()}`;
     return `${start.getDate()}.–${end.getDate()}. ${end.toLocaleDateString('de-CH',{month:'short'})} ${end.getFullYear()}`;
   }
   if(currentView==='monat'){
@@ -2191,7 +2224,7 @@ function renderWeek(){
     }).join(' ');
     const specialEv = SCHOOL_EVENTS.find(ev=>ev.date===iso);
     const evTag = specialEv ? `<span class="day-event-tag" onclick="event.stopPropagation(); alert('${String(specialEv.title).replace(/'/g,"\\'")}')" style="cursor:pointer;">★</span>` : '';
-    head += `<div onclick="jumpToIso('${iso}'); setView('tag');" style="cursor:pointer;">${dowLabels[i]}<div class="daynum">${d.getDate()}</div><div class="day-tags">${tag}${evTag}</div></div>`;
+    head += `<div onclick="jumpToIso('${iso}'); setView('tag');" style="cursor:pointer;">${dowLabels[i]}<div class="daynum">${d.getDate()}<span class="jahr-klein"> ${d.getFullYear()}</span></div><div class="day-tags">${tag}${evTag}</div></div>`;
   }
   head += '</div>';
 
@@ -2336,7 +2369,7 @@ function renderKidWeek(kid){
       const timeHint = seg.to ? ` bis ${fmtHintH(seg.to)}` : (seg.from ? ` ab ${fmtHintH(seg.from)}` : '');
       return `<span class="day-who-tag ${seg.who}">${whoLabel(seg.who)}${timeHint}</span>`;
     }).join(' ');
-    head += `<div onclick="jumpToIso('${iso}'); setView('tag');" style="cursor:pointer;">${dowLabels[i]}<div class="daynum">${d.getDate()}</div><div class="day-tags">${tag}</div></div>`;
+    head += `<div onclick="jumpToIso('${iso}'); setView('tag');" style="cursor:pointer;">${dowLabels[i]}<div class="daynum">${d.getDate()}<span class="jahr-klein"> ${d.getFullYear()}</span></div><div class="day-tags">${tag}</div></div>`;
   }
   head += '</div>';
 
@@ -2420,7 +2453,7 @@ function eventBlock(who, start, end, startHour, dateObj, note){
   const height = (end-start)*44-3;
   const sub = dateObj.toLocaleDateString('de-CH',{weekday:'short', day:'2-digit', month:'short'});
   const iso = isoDate(dateObj);
-  return `<div class="event ${who}" style="top:${top}px;height:${height}px;z-index:1;" onclick="openModal('Slot ändern','${sub} · ${start}:00–${end}:00', '${who==='a'?'unten':'oben'}', '${iso}', '${fmtH(start)}', '${fmtH(end)}', '${who}')">
+  return `<div class="event ${who}" style="top:${top}px;height:${height}px;z-index:1;" onclick="openModal('Slot ändern','${sub} ${dateObj.getFullYear()} · ${start}:00–${end}:00', '${who==='a'?'unten':'oben'}', '${iso}', '${fmtH(start)}', '${fmtH(end)}', '${who}')">
     <strong>${whoLabel(who)}</strong>${note?note:''}
   </div>`;
 }
@@ -2526,7 +2559,7 @@ function renderDay(){
 
   // Kopfzeile: Datum + Feiertag-Tag + Betreuungs-Badges (immer sichtbar)
   const isToday = iso === isoDate(new Date());
-  let head = `<div class="day-head-row ${isToday?'is-today-row':''}"><div class="day-head-date">${d.toLocaleDateString('de-CH',{weekday:'long', day:'2-digit', month:'long'})}${isToday?' · Heute':''}</div><div class="day-tags">`;
+  let head = `<div class="day-head-row ${isToday?'is-today-row':''}"><div class="day-head-date">${d.toLocaleDateString('de-CH',{weekday:'long', day:'2-digit', month:'long'})}<span class="jahr-klein"> ${d.getFullYear()}</span>${isToday?' · Heute':''}</div><div class="day-tags">`;
   if(hol) head += `<span class="holiday-tag">${hol}${schoolFree?' · schulfrei':''}</span>`;
   if(currentPerson === 'janosch' || currentPerson === 'mischa'){
     getCustodySegments(d).forEach(seg=>{
@@ -2555,7 +2588,7 @@ function renderDay(){
     const style = `top:${top}px;height:${height}px;left:6px;right:6px;z-index:${z||1};background:${bgVar};${colorVar?'color:'+colorVar+';':''}`;
     const dateLbl = d.toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'});
     const onclickAttr = clickable
-      ? `onclick="openModal('Slot ändern','${dateLbl} · ${fmtH(s)}–${fmtH(e)}', '${clickable}', '${iso}', '${fmtH(s)}', '${fmtH(e)}', '${clickable}')"`
+      ? `onclick="openModal('Slot ändern','${dateLbl} ${d.getFullYear()} · ${fmtH(s)}–${fmtH(e)}', '${clickable}', '${iso}', '${fmtH(s)}', '${fmtH(e)}', '${clickable}')"`
       : '';
     return `<div class="event" style="${style}" ${onclickAttr}><strong>${label}</strong></div>`;
   }
@@ -2674,7 +2707,7 @@ function renderSwipeView(){
     const zusatzBreite = tagesZusatzBreite(iso);
     const breiteStil = zusatzBreite ? ` style="flex-basis:calc(clamp(88px, 24vw, 130px) + ${zusatzBreite}px);"` : '';
     daysHtml += `<div class="swipe-daycol ${isToday?'is-today':''}"${breiteStil} data-iso="${iso}" onpointerdown="handleDayColPointerDown(event,'${iso}',${startHour},${px})" onpointerup="handleDayColPointerUp(event)">`;
-    daysHtml += `<div class="swipe-head" onclick="jumpToIso('${iso}'); setView('tag');"><div class="swipe-dow">${dowLabels[dow]}</div><div class="swipe-daynum">${d.getDate()}.${d.getMonth()+1}.</div>`;
+    daysHtml += `<div class="swipe-head" onclick="jumpToIso('${iso}'); setView('tag');"><div class="swipe-dow">${dowLabels[dow]}</div><div class="swipe-daynum">${d.getDate()}.${d.getMonth()+1}.<span class="jahr-klein"> ${d.getFullYear()}</span></div>`;
     if(hol) daysHtml += `<div class="swipe-holtag">${hol.length>12?hol.slice(0,11)+'…':hol}</div>`;
     daysHtml += `</div>`;
     daysHtml += `<div class="swipe-body">`;
@@ -3226,7 +3259,7 @@ function renderWochenueberblick(){
   const mo = wuebWocheStart || wuebZielWoche();
   const so = new Date(mo); so.setDate(mo.getDate()+6);
   const fmt = x => x.toLocaleDateString('de-CH',{day:'numeric', month:'short'});
-  document.getElementById('wuebTitel').textContent = 'Woche ' + fmt(mo) + ' – ' + fmt(so);
+  document.getElementById('wuebTitel').textContent = 'Woche ' + fmt(mo) + (mo.getFullYear()!==so.getFullYear() ? jahrSuffix(mo) : '') + ' – ' + fmt(so) + jahrSuffix(so);
   const tage = sammleWochenPunkte(mo);
   const heuteIso = isoDate(new Date());
   // Zusammenfassung oben
@@ -3241,7 +3274,7 @@ function renderWochenueberblick(){
     + `<span>📌 ${termine} Termin${termine===1?'':'e'}</span>`
     + '</div>';
   tage.forEach(t=>{
-    const tagName = t.d.toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'numeric'});
+    const tagName = t.d.toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'numeric'}) + jahrSuffix(t.d);
     const b = t.betreuung;
     html += `<div class="wueb-tagblock">
       <div class="wueb-tagkopf">
@@ -3476,7 +3509,7 @@ function renderAllColumns(){
     const isToday = iso===todayIso;
 
     html += `<tr class="${isToday?'today-row':''}">`;
-    html += `<td class="daycell">${dowLabels[dow===0?6:dow-1]}<br><span style="font-weight:400;color:var(--ink-soft);">${d.getDate()}. ${d.toLocaleDateString('de-CH',{month:'short'})}</span>${hol?`<br><span class="chip hol">${hol}${!isSchoolDay(d)?' · schulfrei':''}</span>`:''}</td>`;
+    html += `<td class="daycell">${dowLabels[dow===0?6:dow-1]}<br><span style="font-weight:400;color:var(--ink-soft);">${d.getDate()}. ${d.toLocaleDateString('de-CH',{month:'short'})}<span class="jahr-klein"> ${d.getFullYear()}</span></span>${hol?`<br><span class="chip hol">${hol}${!isSchoolDay(d)?' · schulfrei':''}</span>`:''}</td>`;
 
     // Schule/Hort
     let schoolCell = '';
@@ -3547,7 +3580,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v94 · 23.11.2026';
+const APP_VERSION = 'v95 · 01.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3568,7 +3601,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=94').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=95').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3995,7 +4028,7 @@ window.openHourInspector = function(iso, hourDec, forcedTab, endHourDec){
   entries.forEach(e=> tabs.push({id:e.id, label:e.label}));
 
   const dateLbl = d.toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'});
-  document.getElementById('hiTitle').textContent = dateLbl + ' · ' + fmtH(hourDec) + ' Uhr';
+  document.getElementById('hiTitle').textContent = dateLbl + jahrSuffix(d) + ' · ' + fmtH(hourDec) + ' Uhr';
   document.getElementById('hiSub').textContent = 'Betreuung zu dieser Zeit: ' + whoLabel(custodySeg.who);
 
   document.getElementById('hiTabs').innerHTML = tabs.map(t=>
@@ -4032,7 +4065,7 @@ window.hiSwitchTab = function(tabId){
    Uhrzeit. Bei mehrtägigen Terminen gilt die Von-Uhrzeit am Starttag, die
    Bis-Uhrzeit am Endtag. */
 function hiDatumText(iso){
-  return new Date(iso+'T00:00:00').toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'short'});
+  return new Date(iso+'T00:00:00').toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'short'}) + jahrSuffix(iso);
 }
 function hiBetreuungChip(){
   const w = hiState && hiState.custodySeg ? hiState.custodySeg.who : null;
@@ -4550,7 +4583,7 @@ function renderVergleichHtml(tage, titelL, titelR, hinweis){
   tage.forEach((t,i)=>{
     const [lo, hi] = t.bereich;
     const d = new Date(t.iso+'T00:00:00');
-    html += `<div class="vg-tag ${tage.length>1?'weitere':''}">${tage.length>1 ? 'Tag '+(i+1)+' von '+tage.length+' · ' : ''}${escapeHtml(d.toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'}))}</div>`;
+    html += `<div class="vg-tag ${tage.length>1?'weitere':''}">${tage.length>1 ? 'Tag '+(i+1)+' von '+tage.length+' · ' : ''}${escapeHtml(d.toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'}) + jahrSuffix(d))}</div>`;
     const schritt = (hi-lo) > 10 ? 3 : (hi-lo) > 5 ? 2 : 1;
     let achse = '';
     for(let h = Math.ceil(lo); h <= hi; h += 1){
@@ -4770,7 +4803,7 @@ function chatTagText(iso){
   const heute = isoDate(new Date());
   if(iso === heute) return 'Heute';
   if(iso === serieIsoPlus(heute,-1)) return 'Gestern';
-  return new Date(iso+'T00:00:00').toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'short', year: iso.slice(0,4)===heute.slice(0,4)?undefined:'numeric'});
+  return new Date(iso+'T00:00:00').toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'short'}) + jahrSuffix(iso);
 }
 function renderSingleChatMsgHtml(m, coll, key, idx, vorher){
   if(m.system) return `<div class="cm-sys">${escapeHtml(m.text).replace(/\n/g,'<br>')}</div>`;
@@ -5924,7 +5957,7 @@ function renderChatNotizenHtml(liste){
   liste.forEach(n=>{
     const m = n.m;
     const wann = m.zeitstempel ? new Date(m.zeitstempel).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
-    const dateStr = (n.datum && /^\d{4}-\d{2}-\d{2}$/.test(n.datum)) ? new Date(n.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : 'Nachricht';
+    const dateStr = (n.datum && /^\d{4}-\d{2}-\d{2}$/.test(n.datum)) ? new Date(n.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(n.datum) : 'Nachricht';
     html += `<div class="req-card mine-turn">
       <div class="req-top"><div class="req-date">${escapeHtml(dateStr)}</div><div class="req-status schwebend">Nachricht</div></div>
       <div class="req-times">💬 ${escapeHtml(m.vonName||'?')} zu „${escapeHtml(n.titel)}“</div>
@@ -6025,7 +6058,7 @@ function renderRequestsUI(){
     html += '<div style="font-size:11.5px; font-weight:700; color:var(--ink-soft); margin:4px 0 8px;">Abgelehnte Termine</div>';
     abgelehntFuerMich.forEach(ev=>{
       const dateStr = ev.mehrtaegig ? terminZeitText(ev)
-        : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '?') + (ev.von&&ev.bis ? ' · '+ev.von+'–'+ev.bis+' Uhr' : '');
+        : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(ev.datum) : '?') + (ev.von&&ev.bis ? ' · '+ev.von+'–'+ev.bis+' Uhr' : '');
       // Wer abgelehnt hat: wer von den Bestätigern noch nicht bestätigt hatte
       const uids = ev.bestaetigerUids||[], namen = ev.bestaetigerNamen||[];
       const wer = uids.map((u,i)=> (ev.bestaetigtVon||[]).includes(u) ? null : (namen[i]||null)).filter(Boolean);
@@ -6046,7 +6079,7 @@ function renderRequestsUI(){
     const l = offeneLoeschanfrage(ev);
     const grund = String(l.text||'').replace(/^🗑️\s*(Bitte löschen|Löschanfrage):\s*/,'');
     return `<div class="req-card req-klickbar ${anMich?'mine-turn':''}" onclick="oeffneTerminMitChat(${jsArg(ev.id)})">
-      <div class="req-top"><div class="req-date">🗑️ ${escapeHtml(ev.mehrtaegig || ev.serie ? terminZeitText(ev) : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '') + (ev.von&&ev.bis ? ' · '+ev.von+'–'+ev.bis : ''))}</div><div class="req-status ${anMich?'schwebend':'offen'}">${anMich?'Bitte entscheiden':'Wartet'}</div></div>
+      <div class="req-top"><div class="req-date">🗑️ ${escapeHtml(ev.mehrtaegig || ev.serie ? terminZeitText(ev) : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(ev.datum) : '') + (ev.von&&ev.bis ? ' · '+ev.von+'–'+ev.bis : ''))}</div><div class="req-status ${anMich?'schwebend':'offen'}">${anMich?'Bitte entscheiden':'Wartet'}</div></div>
       <div class="req-times">„${escapeHtml(terminAnzeigeTitel(ev))}“ löschen?</div>
       ${grund && grund!=='(kein Grund angegeben)' ? `<div class="req-reason">„${escapeHtml(grund)}“</div>` : ''}
       <div class="req-meta">${anMich ? 'von ' + escapeHtml(l.vonName||'?') + ' an dich' : 'von dir an ' + escapeHtml(ev.erstelltVonName||'?') + ' ⏳'}</div>
@@ -6071,7 +6104,7 @@ function renderRequestsUI(){
     html += '<div style="font-size:11.5px; font-weight:700; color:var(--ink-soft); margin:14px 0 8px;">Eigene Termine – du musst bestätigen</div>';
     myPendingEvents.forEach(ev=>{
       const dIso = ev.datum || ev.startDatum;
-      const dateStr = dIso ? new Date(dIso+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + (ev.mehrtaegig && ev.endDatum && ev.endDatum!==dIso ? ' – ' + new Date(ev.endDatum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '') : '?';
+      const dateStr = dIso ? new Date(dIso+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(dIso) + (ev.mehrtaegig && ev.endDatum && ev.endDatum!==dIso ? ' – ' + new Date(ev.endDatum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(ev.endDatum) : '') : '?';
       html += `<div class="req-card mine-turn req-klickbar" onclick="oeffneTerminMitChat(${jsArg(ev.id)})">
         <div class="req-top">
           <div class="req-date">${dateStr}</div>
@@ -6100,7 +6133,7 @@ function renderRequestsUI(){
     html += '<div style="font-size:11.5px; font-weight:700; color:var(--ink-soft); margin:14px 0 8px;">Von mir gesendet – wartet noch</div>';
     mySentPending.forEach(ev=>{
       const dIso = ev.datum || ev.startDatum;
-      const dateStr = dIso ? new Date(dIso+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + (ev.mehrtaegig && ev.endDatum && ev.endDatum!==dIso ? ' – ' + new Date(ev.endDatum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '') : '?';
+      const dateStr = dIso ? new Date(dIso+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(dIso) + (ev.mehrtaegig && ev.endDatum && ev.endDatum!==dIso ? ' – ' + new Date(ev.endDatum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(ev.endDatum) : '') : '?';
       const bestaetiger = ev.bestaetigerUids || [];
       const bestaetigt = ev.bestaetigtVon || [];
       const namen = 'von dir an ' + (ev.bestaetigerNamen || bestaetiger).map((n,idx)=>{
@@ -6142,7 +6175,7 @@ function renderRequestsUI(){
       const vorschlagText = (lastEntry && lastEntry.nurStreichen) ? 'nur streichen' : (lastEntry && lastEntry.neuVon && lastEntry.neuBis) ? `${lastEntry.neuVon}–${lastEntry.neuBis}` : '(keine Zeit angegeben)';
       zeitZeile = `Ursprünglich: ${r.altVon||'?'}–${r.altBis||'?'} Uhr &nbsp;→&nbsp; Vorschlag: ${vorschlagText}${(vorschlagText!=='nur streichen' && vorschlagText!=='(keine Zeit angegeben)')?' Uhr':''}`;
     }
-    const dateStr = r.datum ? new Date(r.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '?';
+    const dateStr = r.datum ? new Date(r.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(r.datum) : '?';
     const statusLabel = {offen:'Offen', akzeptiert:'Akzeptiert', abgelehnt:'Abgelehnt', gegenvorschlag:'Gegenvorschlag'}[r.status] || r.status;
     const zeigeVon = (lastEntry && lastEntry.neuVon) || (lastEntry && lastEntry.neueSegmente && lastEntry.neueSegmente[1] ? fmtH(lastEntry.neueSegmente[1].from) : '') || r.altVon || '';
     html += `<div class="req-card req-klickbar ${isMyTurn||antwortNeu||chatNeu?'mine-turn':''}" onclick="zeigeBetreuungsAnfrage(${jsArg(r.datum||'')}, ${jsArg(zeigeVon)})">
@@ -6281,7 +6314,7 @@ window.adminLueckenCheck = function(){
     return;
   }
   box.innerHTML = '<div style="color:var(--holiday-text); font-weight:600; margin-bottom:6px;">⚠️ Lücken gefunden (max. 10 angezeigt):</div>' +
-    luecken.map(iso=>`<div style="margin:3px 0;">${new Date(iso+'T00:00').toLocaleDateString('de-CH',{weekday:'long',day:'2-digit',month:'long'})} <button class="cr-save" style="margin-left:8px;" onclick="adminZuTag('${iso}')">Im Kalender ansehen</button></div>`).join('');
+    luecken.map(iso=>`<div style="margin:3px 0;">${new Date(iso+'T00:00').toLocaleDateString('de-CH',{weekday:'long',day:'2-digit',month:'long'}) + jahrSuffix(iso)} <button class="cr-save" style="margin-left:8px;" onclick="adminZuTag('${iso}')">Im Kalender ansehen</button></div>`).join('');
 };
 window.adminZuTag = function(iso){
   openCalendarAsAdmin();
@@ -6335,7 +6368,7 @@ window.runSearch = function(qRoh){
   const statusLabel = {info:'Info', schwebend:'⏳ wartet auf Bestätigung', bestaetigt:'✓ bestätigt', abgelehnt:'✕ abgelehnt'};
   box.innerHTML = treffer.map(ev=>{
     const wann = (ev.mehrtaegig || ev.serie) ? terminZeitText(ev)
-      : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) : '?')
+      : (ev.datum ? new Date(ev.datum+'T00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'short'}) + jahrSuffix(ev.datum) : '?')
         + ((ev.von && ev.bis) ? ' · '+ev.von+'–'+ev.bis+' Uhr' : '');
     return `<div class="req-card" style="cursor:pointer;" onclick="springeZuSuchtreffer(${jsArg(ev.id)})">
       <div class="req-times"><strong>${escapeHtml(terminAnzeigeTitel(ev))}</strong></div>
