@@ -1,7 +1,10 @@
 rules_version = '2';
 
 // ChaosKalender – Firestore-Sicherheitsregeln
-// REGEL-VERSION: rules-v12-2026-10-23
+// REGEL-VERSION: rules-v13-2026-12-18
+//
+// Neu in v13: jede Person darf im eigenen Profil die Erinnerung vor der
+// Übernahme der Kinder einstellen (Feld erinnerungStunden, 0 = aus, max. 24).
 //
 // Neu in v12 (gegenüber v11): Serientermine
 //  * custom_events: der Admin darf Termine im Namen einer anderen Person
@@ -94,11 +97,14 @@ service cloud.firestore {
       allow update: if isAdmin() ||
                      (isSignedIn() && request.auth.uid == userId
                       && request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(['usernameWunsch', 'ntfyKanal'])
+                           .hasOnly(['usernameWunsch', 'ntfyKanal', 'erinnerungStunden'])
                       && (request.resource.data.get('usernameWunsch', '') == ''
                           || okName(request.resource.data.get('usernameWunsch', '')))
                       && request.resource.data.get('ntfyKanal', '') is string
-                      && request.resource.data.get('ntfyKanal', '').matches('[A-Za-z0-9_-]{0,64}'));
+                      && request.resource.data.get('ntfyKanal', '').matches('[A-Za-z0-9_-]{0,64}')
+                      && request.resource.data.get('erinnerungStunden', 0) is number
+                      && request.resource.data.get('erinnerungStunden', 0) >= 0
+                      && request.resource.data.get('erinnerungStunden', 0) <= 24);
       allow delete: if isAdmin();
     }
 

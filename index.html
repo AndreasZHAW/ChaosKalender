@@ -230,6 +230,16 @@
   .konto-abschnitt{border-top:1px solid var(--line); padding-top:12px; margin-top:12px;}
   .konto-abschnitt:first-child{border-top:none; padding-top:0; margin-top:0;}
   .konto-abschnitt h4{margin:0 0 6px; font-size:13.5px;}
+  .schalter-zeile{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0;}
+  .schalter{position:relative; width:46px; height:26px; flex-shrink:0; display:inline-block;}
+  .schalter input{opacity:0; width:0; height:0; position:absolute;}
+  .schalter span{position:absolute; inset:0; background:#CFCBC2; border-radius:999px; transition:background .2s; cursor:pointer;}
+  .schalter span::before{content:''; position:absolute; width:20px; height:20px; left:3px; top:3px; background:#fff; border-radius:50%; transition:transform .2s; box-shadow:0 1px 2px rgba(0,0,0,.25);}
+  .schalter input:checked + span{background:#1F8A5B;}
+  .schalter input:checked + span::before{transform:translateX(20px);}
+  .schalter input:disabled + span{opacity:.5; cursor:not-allowed;}
+  .erinn-stunden{display:inline-flex; align-items:center; gap:6px; font-size:13.5px;}
+  .erinn-stunden select{padding:5px 8px; border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:14px; background:#fff;}
   .konto-feld{margin:8px 0;}
   .konto-feld label{display:block; font-size:11.5px; color:var(--ink-soft); margin-bottom:3px;}
   .konto-feld input{width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-family:inherit; font-size:13.5px;}
@@ -3580,7 +3590,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v95 · 01.12.2026';
+const APP_VERSION = 'v96 · 18.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3601,7 +3611,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=95').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=96').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3678,7 +3688,7 @@ function detectTextScaling(){
 // an firestore.rules hochgezählt (siehe passender Kommentar ganz oben in
 // der Regel-Datei). So lässt sich im Protokoll auf einen Blick prüfen,
 // ob die tatsächlich veröffentlichten Regeln zum App-Stand passen.
-const EXPECTED_RULES_VERSION = 'rules-v12-2026-10-23';
+const EXPECTED_RULES_VERSION = 'rules-v13-2026-12-18';
 
 /* Schutz vor Protokoll-Flut (Kosten/Kontingent): automatische Diagnose-Meldungen
    (Scroll-/Höhen-Messungen, Ansichtswechsel) werden nur im Debug-Modus geschrieben
@@ -5404,6 +5414,7 @@ window.hiSaveCustomEdit = async function(id){
   } catch(e){ alert('Fehler: '+e.message); }
 };
 window.hiAcceptCustom = async function(id){
+  let fertig = false, evDaten = null;
   try{
     // Transaktion: liest den AKTUELLEN Stand aus der Datenbank (nicht den
     // lokalen Zwischenspeicher). Bestätigen zwei Personen gleichzeitig, wiederholt
@@ -5419,6 +5430,7 @@ window.hiAcceptCustom = async function(id){
       const already = Array.from(new Set([...(ev.bestaetigtVon||[]), window.myUid]));
       const alleDa = bestaetiger.every(uid => already.includes(uid));
       tx.update(ref, { bestaetigtVon: already, status: alleDa ? 'bestaetigt' : 'schwebend' });
+      fertig = alleDa; evDaten = ev;
       // Änderungs-Anfrage für Schul-/Hort-/Club-Zeiten: erst wenn ALLE bestätigt
       // haben, gilt die neue Zeit wirklich (vorher wurde sie nie übernommen).
       if(alleDa && ev.zielTyp === 'event_override' && idOk(ev.zielKey) && ev.von && ev.bis){
@@ -5427,6 +5439,12 @@ window.hiAcceptCustom = async function(id){
       }
     });
     document.getElementById('hourInspectorOverlay').classList.remove('show');
+    if(evDaten){
+      if(window.logEvent) window.logEvent('termin_bestaetigt', {id, alleDa: fertig});
+      const offen = (evDaten.bestaetigerUids||[]).filter((u,i)=> u!==window.myUid && !(evDaten.bestaetigtVon||[]).includes(u)).map(u=> ((evDaten.bestaetigerNamen||[])[(evDaten.bestaetigerUids||[]).indexOf(u)]||'?'));
+      benachrichtige([evDaten.erstelltVonUid], `✓ ${window.myName||'?'} hat „${evDaten.titel||'Termin'}“ bestätigt`,
+        terminMailText(evDaten, fertig ? `${window.myName||'?'} hat bestätigt – der Termin gilt jetzt.` : `${window.myName||'?'} hat bestätigt. Es fehlt noch: ${offen.join(', ')}.`), 'anfragen');
+    }
   } catch(e){ alert('Fehler: '+e.message); }
 };
 window.hiRejectCustom = async function(id){
@@ -5439,6 +5457,12 @@ window.hiRejectCustom = async function(id){
       ablehnungGesehen: false // löst beim Antragsteller ein Popup aus, bis er/sie es gesehen hat
     });
     document.getElementById('hourInspectorOverlay').classList.remove('show');
+    const evA = (window.customEvents||[]).find(e=>e.id===id);
+    if(evA){
+      if(window.logEvent) window.logEvent('termin_abgelehnt', {id});
+      benachrichtige([evA.erstelltVonUid], `✕ ${window.myName||'?'} hat „${evA.titel||'Termin'}“ abgelehnt`,
+        terminMailText(evA, `${window.myName||'?'} hat den Termin abgelehnt.` + (grund.trim() ? ` Grund: ${grund.trim()}` : '')), 'anfragen');
+    }
   } catch(e){ alert('Fehler: '+e.message); }
 };
 window.ablehnungGesehen = async function(id){
@@ -5484,13 +5508,16 @@ function startAllActiveUsersListener(){
   const q = query(collection(db,'users'), where('status','==','active'));
   allActiveUsersUnsub = onSnapshot(q, snap=>{
     window.allActiveUsers = snap.docs.filter(d=>idOk(d.id)).map(d=>({uid:d.id, username:String(d.data().username||'?').slice(0,80), role:d.data().role,
-      ntfyKanal: typeof d.data().ntfyKanal === 'string' ? d.data().ntfyKanal.slice(0,64) : ''}));
+      ntfyKanal: typeof d.data().ntfyKanal === 'string' ? d.data().ntfyKanal.slice(0,64) : '',
+      erinnerungStunden: typeof d.data().erinnerungStunden === 'number' ? d.data().erinnerungStunden : 0}));
+    planeUebergabeErinnerungenBald();
   }, err=> console.error('Nutzerliste Fehler:', err));
 }
 
 function startCustomEventsListener(){
   if(customEventsUnsub) return;
   customEventsUnsub = onSnapshot(collection(db,'custom_events'), snap=>{
+    planeUebergabeErinnerungenBald();
     window.customEvents = snap.docs.filter(d=>idOk(d.id)).map(d=>({id:d.id, ...d.data()}));
     if(typeof render === 'function') render();
     pruefeDeepLink();
@@ -5647,7 +5674,9 @@ function startCustodyRulesListener(){
       const av=(a.vonTag-1)*1440+timeToMin(a.vonZeit), bv=(b.vonTag-1)*1440+timeToMin(b.vonZeit);
       return av-bv;
     });
+    window.__custodyRulesGeladen = true;
     if(typeof render === 'function') render();
+    planeUebergabeErinnerungenBald();
     if(typeof renderCustodyRulesTable === 'function') renderCustodyRulesTable();
   }, err=> console.error('Custody-Rules Fehler:', err));
 }
@@ -5659,7 +5688,9 @@ function startCustodyExceptionsListener(){
     const map = {};
     snap.forEach(d=> map[d.id] = d.data());
     window.custodyExceptions = map;
+    window.__custodyExGeladen = true;
     if(typeof render === 'function') render();
+    planeUebergabeErinnerungenBald();
   }, err=> console.error('Custody-Exceptions Fehler:', err));
 }
 
@@ -6678,6 +6709,19 @@ async function renderKonto(zielId){
         <div><b>Kommt nichts an?</b> In den Handy-Einstellungen prüfen, ob Mitteilungen für ntfy erlaubt sind und „Nicht stören“/Fokus aus ist. Auf Android ggf. die Akku-Optimierung für ntfy ausschalten.</div>
       </details>
     </div>
+    ${['janine','andi'].includes(u.role) ? `<div class="konto-abschnitt">
+      <h4>⏰ Erinnerung vor der Übernahme</h4>
+      <div class="konto-info erklaer">Push-Nachricht, bevor du die Kinder übernimmst (laut Betreuungsplan, mit allen Änderungen). Braucht eingerichtete Push-Nachrichten.</div>
+      <div class="schalter-zeile">
+        <label class="schalter"><input type="checkbox" id="erinnAn" ${u.erinnerungStunden>0?'checked':''} onchange="erinnerungSpeichern()"><span></span></label>
+        <span class="erinn-stunden">
+          <select id="erinnStunden" onchange="erinnerungSpeichern()" ${u.erinnerungStunden>0?'':'disabled'}>
+            ${[0.5,1,2,3,4,6,8,12,24].map(h=>`<option value="${h}" ${(u.erinnerungStunden||2)===h?'selected':''}>${h===0.5?'30 Min.':h+' Std.'}</option>`).join('')}
+          </select> vorher
+        </span>
+      </div>
+      <div id="erinnMeldung"></div>
+    </div>` : ''}
     <div class="konto-abschnitt">
       <h4>Passwort ändern</h4>
       <div class="konto-feld"><label>Aktuelles Passwort</label><input type="password" id="kontoPwAlt" autocomplete="current-password"></div>
@@ -6689,6 +6733,123 @@ async function renderKonto(zielId){
   aktualisiereNtfyBereich(u.ntfyKanal || '');
 }
 window.renderKonto = renderKonto;
+window.erinnerungSpeichern = async function(){
+  const an = document.getElementById('erinnAn').checked;
+  const sel = document.getElementById('erinnStunden');
+  sel.disabled = !an;
+  const stunden = an ? parseFloat(sel.value) : 0;
+  const ich = (window.allActiveUsers||[]).find(x=>x.uid===window.myUid) || {};
+  try{
+    await updateDoc(doc(db,'users',auth.currentUser.uid), {erinnerungStunden: stunden});
+    ich.erinnerungStunden = stunden;
+    kontoMeldung('erinnMeldung', true, an
+      ? (ich.ntfyKanal ? `Gespeichert: Erinnerung ${stunden===0.5?'30 Minuten':stunden+' Stunden'} vor jeder Übernahme.` : 'Gespeichert – aber Push ist noch nicht eingerichtet (siehe oben), sonst kommt nichts an.')
+      : 'Erinnerung ausgeschaltet.');
+    if(window.logEvent) window.logEvent('erinnerung_eingestellt', {stunden});
+    planeUebergabeErinnerungenBald(true);
+  } catch(e){
+    document.getElementById('erinnAn').checked = !an; sel.disabled = an;
+    kontoMeldung('erinnMeldung', false, 'Fehler: ' + e.message + regelHinweis(e));
+  }
+};
+
+/* ====================== ERINNERUNG VOR DER ÜBERNAHME ======================
+   Ohne eigenen Server: die App plant die Push-Nachricht bei ntfy.sh im
+   Voraus ("delay", höchstens 3 Tage). Jede Übernahme bekommt eine feste
+   Kennung pro Tag (ck-JJJJMMTT-n). Ändert sich der Plan, wird dieselbe
+   Kennung neu geplant (ersetzt die alte) oder gelöscht. Jedes offene Gerät
+   der Familie plant für alle mit eingeschalteter Erinnerung mit. */
+function uebergabenFuer(wer, vonMs, bisMs){
+  const out = [];
+  let vorher = null;
+  const d0 = new Date(vonMs); d0.setHours(0,0,0,0); d0.setDate(d0.getDate()-1);
+  for(let t = new Date(d0); t.getTime() < bisMs; t.setDate(t.getDate()+1)){
+    let segs = [];
+    try{ segs = bereinigeTagesSegmente(getCustodySegments(new Date(t))); }catch(e){ continue; }
+    segs.forEach(sg=>{
+      const startMs = new Date(t).setHours(0,0,0,0) + Math.round((sg.from||0)*3600000);
+      if(vorher !== null && sg.who === wer && vorher !== wer && startMs >= vonMs && startMs < bisMs){
+        out.push({ms: startMs, von: vorher});
+      }
+      vorher = sg.who;
+    });
+  }
+  return out;
+}
+window.uebergabenFuer = uebergabenFuer;
+function erinnLsGet(){ try{ return JSON.parse(localStorage.getItem('chaos_erinn_v1')||'{}'); }catch(e){ return {}; } }
+function erinnLsSet(o){ try{ localStorage.setItem('chaos_erinn_v1', JSON.stringify(o)); }catch(e){} }
+async function ntfyPlanen(kanal, seqId, atSek, titel, text){
+  const res = await fetch(NTFY_SERVER + '/', {
+    method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    body: JSON.stringify({topic:kanal, sequence_id:seqId, delay:String(atSek), title:titel, message:text, tags:['alarm_clock'], priority:4, click: appLink('')})
+  });
+  if(!res.ok) throw new Error('ntfy ' + res.status);
+}
+async function ntfyPlanLoeschen(kanal, seqId){
+  const res = await fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/' + encodeURIComponent(seqId), {method:'DELETE'});
+  if(!res.ok && res.status !== 404) throw new Error('ntfy ' + res.status);
+}
+let erinnTimer = null, erinnLaeuft = false;
+function planeUebergabeErinnerungenBald(sofort){
+  clearTimeout(erinnTimer);
+  erinnTimer = setTimeout(planeUebergabeErinnerungen, sofort ? 300 : 4000);
+}
+window.planeUebergabeErinnerungenBald = planeUebergabeErinnerungenBald;
+async function planeUebergabeErinnerungen(){
+  if(erinnLaeuft || !window.myUid || !window.__custodyExGeladen || !window.__custodyRulesGeladen) return;
+  const nutzer = (window.allActiveUsers||[]).filter(u=> ['janine','andi'].includes(u.role) && NTFY_KANAL_RE.test(u.ntfyKanal||''));
+  if(!nutzer.length) return;
+  erinnLaeuft = true;
+  const cache = erinnLsGet();
+  const jetzt = Date.now();
+  const grenze = jetzt + 71*3600000; // ntfy plant höchstens 3 Tage voraus
+  try{
+    for(const u of nutzer){
+      const wer = u.role === 'janine' ? 'a' : 'b';
+      const h = u.erinnerungStunden || 0;
+      // Soll-Zustand: pro Tag (Tag der Erinnerung) bis zu 3 Plätze
+      const soll = {};
+      if(h > 0){
+        uebergabenFuer(wer, jetzt + h*3600000 + 60000, grenze + h*3600000).forEach(ub=>{
+          const erinnMs = ub.ms - h*3600000;
+          if(erinnMs < jetzt + 60000 || erinnMs > grenze) return;
+          const tag = isoDate(new Date(erinnMs)).replace(/-/g,'');
+          let n = 1; while(soll['ck-'+tag+'-'+n] && n < 3) n++;
+          const zeit = new Date(ub.ms).toLocaleTimeString('de-CH',{hour:'2-digit', minute:'2-digit'});
+          const tagTxt = new Date(ub.ms).toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'});
+          const inTxt = h===0.5 ? '30 Minuten' : (h===1 ? '1 Stunde' : h+' Stunden');
+          soll['ck-'+tag+'-'+n] = {at: Math.round(erinnMs/1000),
+            titel: `⏰ In ${inTxt} übernimmst du die Kinder`,
+            text: `${tagTxt}, ${zeit} Uhr – von ${whoLabel(ub.von)||ub.von}.`};
+        });
+      }
+      // Alle Plätze im Fenster abgleichen (auch gelöschte/verschobene Übernahmen)
+      for(let t = new Date(jetzt); t.getTime() <= grenze + 86400000; t.setDate(t.getDate()+1)){
+        const tag = isoDate(t).replace(/-/g,'');
+        for(let n=1; n<=3; n++){
+          const seq = 'ck-'+tag+'-'+n, k = u.ntfyKanal + '|' + seq, w = soll[seq];
+          const fp = w ? w.at + '|' + w.text : '';
+          if(cache[k] === fp) continue;
+          if(w) await ntfyPlanen(u.ntfyKanal, seq, w.at, w.titel, w.text);
+          else if(cache[k] !== undefined || h > 0 || cache[u.ntfyKanal+'|aus'] !== '1') await ntfyPlanLoeschen(u.ntfyKanal, seq);
+          cache[k] = fp;
+        }
+      }
+      if(h <= 0) cache[u.ntfyKanal+'|aus'] = '1'; else delete cache[u.ntfyKanal+'|aus'];
+    }
+    // alte Einträge aufräumen
+    const heuteTag = isoDate(new Date(jetzt - 86400000)).replace(/-/g,'');
+    Object.keys(cache).forEach(k=>{ const m = k.match(/\|ck-(\d{8})-/); if(m && m[1] < heuteTag) delete cache[k]; });
+  } catch(e){
+    console.warn('Erinnerungen planen fehlgeschlagen:', e);
+    if(window.logEvent) window.logEvent('erinnerung_fehler', {fehler: String(e.message||e).slice(0,200)});
+  } finally {
+    erinnLsSet(cache);
+    erinnLaeuft = false;
+  }
+}
+setInterval(()=>planeUebergabeErinnerungenBald(), 15*60*1000);
 function kontoMeldung(id, ok, text){
   const el = document.getElementById(id);
   if(el) el.innerHTML = `<div class="${ok?'konto-ok':'konto-fehler'}">${escapeHtml(text)}</div>`;
