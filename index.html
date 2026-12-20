@@ -1072,6 +1072,56 @@ function jahrKleinMachen(wurzel){
   };
   if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+/* ====================== HAPTISCHES FEEDBACK (Vibration) ======================
+   Stufe pro Gerät (localStorage): 0 aus · 1 nur Akzeptieren/Bestätigen ·
+   2 wichtige Aktionen (Speichern, Senden, Löschen …) · 3 viel (auch jedes Tippen).
+   Funktioniert auf Android (Chrome, Firefox, Samsung). iPhone/iPad erlauben
+   Webseiten kein Vibrieren – dort passiert einfach nichts. */
+const HAPTIK_MUSTER = {
+  akzeptiert: [18, 70, 28],      // sanftes "ta-dam"
+  aktion:     [14],              // kurzer, weicher Tick
+  tippen:     [6]                // ganz leichtes Antippen
+};
+const HAPTIK_STUFE_NOETIG = {akzeptiert:1, aktion:2, tippen:3};
+function haptikStufe(){
+  try{ const v = localStorage.getItem('chaos_haptik'); return v === null ? 1 : Math.max(0, Math.min(3, parseInt(v,10)||0)); }catch(e){ return 1; }
+}
+function haptikMoeglich(){ return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; }
+let haptikLetzte = 0;
+function haptik(art, erzwingen){
+  if(!haptikMoeglich()) return;
+  if(!erzwingen && haptikStufe() < (HAPTIK_STUFE_NOETIG[art] || 9)) return;
+  const jetzt = Date.now();
+  if(art === 'tippen' && jetzt - haptikLetzte < 80) return;
+  haptikLetzte = jetzt;
+  try{ navigator.vibrate(HAPTIK_MUSTER[art] || [10]); }catch(e){}
+}
+const HAPTIK_EREIGNIS = {
+  termin_bestaetigt:'akzeptiert', anfrage_akzeptiert:'akzeptiert',
+  termin_erstellt:'aktion', termin_anfrage_erstellt:'aktion', termin_bearbeitet:'aktion', termin_verschoben:'aktion',
+  termin_abgesagt:'aktion', termin_geloescht:'aktion', termin_abgelehnt:'aktion',
+  anfrage_erstellt:'aktion', anfrage_gegenvorschlag:'aktion', anfrage_abgelehnt:'aktion', anfrage_zurueckgezogen:'aktion',
+  chat_nachricht_gesendet:'aktion', chat_nachricht_bestaetigt:'aktion', loeschanfrage_gestellt:'aktion',
+  serie_einzeln_geaendert:'aktion', serie_einzeln_abgesagt:'aktion', serie_beendet:'aktion',
+  erinnerung_eingestellt:'aktion', ntfy_eingerichtet:'aktion'
+};
+function haptikFuerEreignis(typ){ const art = HAPTIK_EREIGNIS[typ]; if(art) haptik(art); }
+// Stufe 3: jedes Antippen eines Knopfs, Schalters oder Eintrags
+document.addEventListener('click', e=>{
+  if(haptikStufe() < 3) return;
+  const t = e.target && e.target.closest && e.target.closest('button, .btn, .hi-pill, .schalter, label.hi-check, .event, .req-card, .wueb-punkt, [onclick], select');
+  if(t) haptik('tippen');
+}, true);
+window.haptik = haptik;
+window.haptikStufe = haptikStufe;
+window.haptikSetzen = function(stufe){
+  try{ localStorage.setItem('chaos_haptik', String(stufe)); }catch(e){}
+  document.querySelectorAll('#haptikWahl button').forEach(b=> b.classList.toggle('active', parseInt(b.dataset.stufe,10)===stufe));
+  const info = document.getElementById('haptikInfo');
+  if(info) info.textContent = ['Kein Vibrieren.','Vibriert nur, wenn du etwas akzeptierst oder bestätigst.','Zusätzlich bei Speichern, Senden, Ablehnen und Löschen.','Zusätzlich ganz leicht bei jedem Antippen.'][stufe] || '';
+  if(stufe >= 1) haptik(stufe===3 ? 'tippen' : 'akzeptiert', true);
+};
+
 function isoDate(d){
   // WICHTIG: NICHT d.toISOString() verwenden – das rechnet in UTC um.
   // Die Schweiz liegt vor UTC (UTC+1/+2), daher würde Mitternacht lokal
@@ -3590,7 +3640,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v96 · 18.12.2026';
+const APP_VERSION = 'v97 · 20.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3611,7 +3661,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=96').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=97').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3698,6 +3748,7 @@ let logDebugModus = false;
 try{ logDebugModus = /[?&]debug=1/.test(location.search) || localStorage.getItem('chaos_debug') === '1'; }catch(e){}
 let logBudgetRest = 60, logFehlerRest = 10;
 async function logEvent(type, details){
+  try{ haptikFuerEreignis(type); }catch(e){}
   try{
     if(LOG_LAERM.has(type) && !logDebugModus) return;
     if(type === 'error'){ if(--logFehlerRest < 0) return; }
@@ -6722,6 +6773,14 @@ async function renderKonto(zielId){
       </div>
       <div id="erinnMeldung"></div>
     </div>` : ''}
+    <div class="konto-abschnitt">
+      <h4>📳 Vibration als Rückmeldung</h4>
+      <div class="hi-toggle" id="haptikWahl" style="margin:6px 0;">
+        ${['Aus','Akzeptieren','Wichtiges','Viel'].map((n,i)=>`<button type="button" data-stufe="${i}" class="${haptikStufe()===i?'active':''}" onclick="haptikSetzen(${i})">${i} · ${n}</button>`).join('')}
+      </div>
+      <div class="konto-info" id="haptikInfo">${['Kein Vibrieren.','Vibriert nur, wenn du etwas akzeptierst oder bestätigst.','Zusätzlich bei Speichern, Senden, Ablehnen und Löschen.','Zusätzlich ganz leicht bei jedem Antippen.'][haptikStufe()]}</div>
+      <div class="konto-info erklaer">Gilt nur für dieses Gerät.${haptikMoeglich() ? '' : ' <b>Dieses Gerät/dieser Browser kann nicht vibrieren</b> (z.B. iPhone/iPad – Apple erlaubt das Webseiten nicht).'}</div>
+    </div>
     <div class="konto-abschnitt">
       <h4>Passwort ändern</h4>
       <div class="konto-feld"><label>Aktuelles Passwort</label><input type="password" id="kontoPwAlt" autocomplete="current-password"></div>
