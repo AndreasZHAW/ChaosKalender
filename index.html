@@ -3712,7 +3712,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v104 · 30.12.2026';
+const APP_VERSION = 'v105 · 30.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3733,7 +3733,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=104').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=105').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -7122,43 +7122,46 @@ function neuerNtfyKanal(){
   crypto.getRandomValues(zufall);
   return 'chaoskalender-' + Array.from(zufall, z=> zeichen[z % zeichen.length]).join('');
 }
+/* Push über ntfy.sh. Gesendet wird an /<Kanal> mit Titel usw. als
+   URL-Parameter und dem Text als einfachem Inhalt – so braucht der Browser
+   keine Vorab-Prüfung (CORS). Danach prüft die App, ob die Nachricht bei
+   ntfy.sh wirklich angekommen ist (Rückgabe false = nicht angekommen). */
+async function ntfyAngekommen(kanal, nachricht, seitMs){
+  try{
+    const r = await fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/json?poll=1&since=' + Math.floor((seitMs - 15000)/1000), {cache:'no-store'});
+    if(!r.ok) return null;
+    const zeilen = (await r.text()).split('\n').filter(Boolean);
+    return zeilen.some(z=>{ try{ const m = JSON.parse(z); return m.event === 'message' && String(m.message||'').trim() === String(nachricht).trim(); }catch(e){ return false; } });
+  } catch(e){ return null; } // Prüfen nicht möglich -> unbekannt
+}
 async function ntfySenden(kanal, titel, text, hash){
   if(!NTFY_KANAL_RE.test(kanal||'')) return false;
-  // JSON an die Wurzel-URL: sicher für Umlaute/„“ im Titel; als text/plain
-  // gesendet, damit der Browser keine Vorab-Anfrage (CORS) braucht.
-  const body = JSON.stringify({
-    topic: kanal,
-    title: String(titel||'ChaosKalender').slice(0,120),
-    message: String(text||'').slice(0,1000) || ' ',
-    tags: ['date'],
-    priority: 4,
-    click: appLink(hash)
-  });
-  const senden = () => fetch(NTFY_SERVER + '/', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body});
-  let res;
-  try{ res = await senden(); }
-  catch(e1){
-    // Netzwerkfehler: kurz warten, nochmals versuchen, sonst als "Beacon"
-    // schicken (der Browser liefert ihn im Hintergrund aus, ohne Antwort).
-    await new Promise(r=>setTimeout(r, 1500));
+  const nachricht = String(text||'').slice(0,1000) || ' ';
+  const params = new URLSearchParams({title: String(titel||'ChaosKalender').slice(0,120), tags: 'date', priority: '4', click: appLink(hash)});
+  const start = Date.now();
+  const senden = () => fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '?' + params.toString(), {method: 'POST', body: nachricht});
+  let weg = 'post';
+  try{
+    let res;
     try{ res = await senden(); }
-    catch(e2){
-      // Ersatzweg: Veröffentlichen per einfachem Bild-Aufruf (GET …/publish).
-      // Der Browser schickt das ohne CORS-Prüfung – ntfy nimmt es trotzdem an.
-      const q = new URLSearchParams({
-        message: String(text||'').slice(0,900) || ' ',
-        title: String(titel||'ChaosKalender').slice(0,120),
-        tags: 'date', priority: '4', click: appLink(hash)
-      });
-      const url = NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/publish?' + q.toString();
-      await new Promise(r=>{ const img = new Image(); img.referrerPolicy = 'no-referrer'; img.onload = img.onerror = ()=> r(); setTimeout(r, 4000); img.src = url; });
-      if(window.logEvent) window.logEvent('push_get_ersatz', {fehler: String(e2.message||e2).slice(0,120)});
-      return true;
+    catch(e1){ await new Promise(r=>setTimeout(r, 1500)); res = await senden(); }
+    if(!res.ok){
+      let info = ''; try{ info = (await res.text()).slice(0,160); }catch(_){}
+      throw new Error('ntfy ' + res.status + (info ? ' ' + info : ''));
     }
+  } catch(e2){
+    // Ersatzweg: Veröffentlichen per Bild-Aufruf (GET …/publish)
+    weg = 'get';
+    const q = new URLSearchParams(params); q.set('message', nachricht.slice(0,900));
+    await new Promise(r=>{ const img = new Image(); img.referrerPolicy = 'no-referrer'; img.onload = img.onerror = ()=> r(); setTimeout(r, 4000); img.src = NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/publish?' + q.toString(); });
+    if(window.logEvent) window.logEvent('push_get_ersatz', {fehler: String(e2.message||e2).slice(0,160)});
   }
-  if(!res.ok){
-    let info = ''; try{ info = (await res.text()).slice(0,160); }catch(_){}
-    throw new Error('ntfy ' + res.status + (info ? ' ' + info : ''));
+  // Zustellkontrolle: ist die Nachricht bei ntfy.sh angekommen?
+  await new Promise(r=>setTimeout(r, 1200));
+  const da = await ntfyAngekommen(kanal, nachricht.slice(0, weg==='get' ? 900 : 1000), start);
+  if(da === false){
+    if(window.logEvent) window.logEvent('push_nicht_angekommen', {weg});
+    return false;
   }
   return true;
 }
@@ -7211,8 +7214,8 @@ window.ntfyTest = async function(){
   } catch(e){ html += zeile(false, `1. Verbindung zu ntfy.sh: <b>nicht erreichbar</b> (${escapeHtml(e.message)}). Vermutlich blockiert dieses Netz ntfy.sh – mit mobilen Daten statt WLAN probieren.`); }
   // 2. Testnachricht an den eigenen Kanal
   try{
-    await ntfySenden(kanal, 'Test von ChaosKalender', 'Push-Nachrichten funktionieren. 🎉 Tippe hier, um ChaosKalender zu öffnen.', '');
-    html += zeile(true, '2. Testnachricht an ntfy.sh übergeben.');
+    const ok = await ntfySenden(kanal, 'Test von ChaosKalender', 'Push-Nachrichten funktionieren. 🎉 ' + new Date().toLocaleTimeString('de-CH'), '');
+    html += zeile(ok, ok ? '2. Testnachricht ist bei ntfy.sh angekommen ✓ – jetzt sollte sie aufs Handy kommen.' : '2. Testnachricht ist bei ntfy.sh <b>nicht angekommen</b>.');
   } catch(e){ html += zeile(false, '2. Testnachricht fehlgeschlagen: ' + escapeHtml(e.message)); }
   html += `<div class="konto-info" style="margin-top:6px;">3. Kommt nichts aufs Handy? Öffne <a href="${NTFY_SERVER}/${encodeURIComponent(kanal)}" target="_blank" rel="noopener">${escapeHtml(NTFY_SERVER.replace('https://',''))}/${escapeHtml(kanal)}</a> im Browser: Steht die Testnachricht dort, ist sie bei ntfy angekommen – dann in der ntfy-App prüfen, ob <b>genau dieser Kanal</b> abonniert ist (Server ntfy.sh) und Mitteilungen erlaubt sind.</div>`;
   if(box) box.innerHTML = html;
@@ -7230,6 +7233,19 @@ window.ntfyAusschalten = async function(){
 
 /* Benachrichtigen: an alle Empfänger, die einen ntfy-Kanal eingerichtet
    haben. Titel = wer + was, Text = Details ohne die Einleitungszeile. */
+/* Gut sichtbare Warnung unten am Bildschirm, wenn eine Push-Nachricht nicht ankam. */
+function pushWarnung(text){
+  let el = document.getElementById('pushWarnung');
+  if(!el){
+    el = document.createElement('div'); el.id = 'pushWarnung';
+    el.style.cssText = 'position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:90; max-width:min(92vw,460px); background:#8E2A1E; color:#fff; padding:12px 14px; border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.3); font-size:14px; line-height:1.35; cursor:pointer;';
+    el.onclick = ()=> el.remove();
+    document.body.appendChild(el);
+  }
+  el.textContent = text + '  (antippen zum Schliessen)';
+  clearTimeout(el._t); el._t = setTimeout(()=> el.remove(), 15000);
+}
+window.pushWarnung = pushWarnung;
 async function benachrichtige(uids, titel, text, hash){
   try{
     const ziele = [...new Set(uids||[])].filter(u=> u && u !== window.myUid);
@@ -7244,6 +7260,7 @@ async function benachrichtige(uids, titel, text, hash){
     }
     if(n && window.logEvent) window.logEvent('push_gesendet', {anzahl:n, titel});
     if(ohne.length && window.logEvent) window.logEvent('push_kein_kanal', {an: ohne.join(', '), titel});
+    if(fehl.length) pushWarnung('⚠️ Push-Nachricht an ' + fehl.join(', ') + ' ist nicht angekommen. Bitte direkt Bescheid geben (Anruf/WhatsApp).');
     return {gesendet:n, ohne, fehl};
   } catch(e){
     console.warn('Push fehlgeschlagen:', e);
@@ -7703,7 +7720,7 @@ function fcPushHinweis(erg){
   const teile = [];
   if(erg.gesendet) teile.push('🔔 Push an ' + erg.gesendet + (erg.gesendet===1 ? ' Person' : ' Personen') + ' gesendet');
   if(erg.ohne.length) teile.push('🔕 ' + erg.ohne.join(', ') + ': Push nicht eingerichtet');
-  if(erg.fehl.length) teile.push('⚠️ Push an ' + erg.fehl.join(', ') + ' fehlgeschlagen');
+  if(erg.fehl.length) teile.push('⚠️ Push an ' + erg.fehl.join(', ') + ' ist NICHT angekommen – bitte direkt Bescheid geben');
   if(!teile.length) return;
   fc.hinweis = {text: teile.join(' · '), bis: Date.now() + 8000, id: fc.id};
   fcVerlaufZeichnen();
