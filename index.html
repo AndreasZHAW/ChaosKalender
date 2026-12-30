@@ -231,8 +231,9 @@
   .fc-bildgross img{max-width:96vw; max-height:92vh;}
   /* Tablet/Computer: Chat in einer mittleren Spalte wie WhatsApp Web, Bilder nicht riesig */
   @media (min-width:700px){
-    .fc-kopf, .fc-suche, .fc-verlauf, .fc-eingabe, .fc-vorschau{padding-left:max(12px, calc((100% - 820px)/2)); padding-right:max(12px, calc((100% - 820px)/2));}
-    .fc-liste{padding-left:max(0px, calc((100% - 820px)/2)); padding-right:max(0px, calc((100% - 820px)/2));}
+    .fc-kopf, .fc-suche, .fc-verlauf, .fc-eingabe, .fc-vorschau{padding-left:max(12px, calc((100% - 600px)/2)); padding-right:max(12px, calc((100% - 600px)/2));}
+    .fc-liste{padding-left:max(0px, calc((100% - 600px)/2)); padding-right:max(0px, calc((100% - 600px)/2));}
+    .fc-verlauf{border-left:none;}
     .fc-verlauf .cm{max-width:72%;}
   }
   .fc-hinweis{align-self:center; font-size:12px; color:#3F6B50; background:rgba(255,255,255,.7); padding:4px 10px; border-radius:8px; margin-top:10px; text-align:center;}
@@ -3711,7 +3712,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v102 · 30.12.2026';
+const APP_VERSION = 'v103 · 30.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3732,7 +3733,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=102').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=103').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -7125,19 +7126,34 @@ async function ntfySenden(kanal, titel, text, hash){
   if(!NTFY_KANAL_RE.test(kanal||'')) return false;
   // JSON an die Wurzel-URL: sicher für Umlaute/„“ im Titel; als text/plain
   // gesendet, damit der Browser keine Vorab-Anfrage (CORS) braucht.
-  const res = await fetch(NTFY_SERVER + '/', {
-    method: 'POST', keepalive: true,
-    headers: {'Content-Type': 'text/plain;charset=UTF-8'},
-    body: JSON.stringify({
-      topic: kanal,
-      title: String(titel||'ChaosKalender').slice(0,120),
-      message: String(text||'').slice(0,1000) || ' ',
-      tags: ['date'],
-      priority: 4,
-      click: appLink(hash)
-    })
+  const body = JSON.stringify({
+    topic: kanal,
+    title: String(titel||'ChaosKalender').slice(0,120),
+    message: String(text||'').slice(0,1000) || ' ',
+    tags: ['date'],
+    priority: 4,
+    click: appLink(hash)
   });
-  if(!res.ok) throw new Error('ntfy ' + res.status);
+  const senden = () => fetch(NTFY_SERVER + '/', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body});
+  let res;
+  try{ res = await senden(); }
+  catch(e1){
+    // Netzwerkfehler: kurz warten, nochmals versuchen, sonst als "Beacon"
+    // schicken (der Browser liefert ihn im Hintergrund aus, ohne Antwort).
+    await new Promise(r=>setTimeout(r, 1500));
+    try{ res = await senden(); }
+    catch(e2){
+      let ok = false;
+      try{ ok = !!(navigator.sendBeacon && navigator.sendBeacon(NTFY_SERVER + '/', new Blob([body], {type:'text/plain;charset=UTF-8'}))); }catch(_){}
+      if(window.logEvent) window.logEvent('push_beacon', {ok, fehler: String(e2.message||e2).slice(0,120)});
+      if(ok) return true;
+      throw e2;
+    }
+  }
+  if(!res.ok){
+    let info = ''; try{ info = (await res.text()).slice(0,160); }catch(_){}
+    throw new Error('ntfy ' + res.status + (info ? ' ' + info : ''));
+  }
   return true;
 }
 async function aktualisiereNtfyBereich(kanal){
@@ -7176,11 +7192,25 @@ window.ntfyKopieren = async function(){
   }
 };
 window.ntfyTest = async function(){
+  const kanal = (document.getElementById('ntfyKanalText')||{}).textContent || '';
+  const box = document.getElementById('pushMeldung');
+  const zeile = (ok, t) => `<div class="${ok?'konto-ok':'konto-fehler'}" style="margin-top:4px;">${t}</div>`;
+  if(box) box.innerHTML = '<div class="konto-info">Teste …</div>';
+  let html = '';
+  // 1. Ist ntfy.sh von hier erreichbar?
+  const t0 = Date.now();
   try{
-    const kanal = (document.getElementById('ntfyKanalText')||{}).textContent || '';
+    const r = await fetch(NTFY_SERVER + '/v1/health', {cache:'no-store'});
+    html += zeile(r.ok, `1. Verbindung zu ntfy.sh: ${r.ok ? 'ok' : 'Antwort ' + r.status} (${Date.now()-t0} ms)`);
+  } catch(e){ html += zeile(false, `1. Verbindung zu ntfy.sh: <b>nicht erreichbar</b> (${escapeHtml(e.message)}). Vermutlich blockiert dieses Netz ntfy.sh – mit mobilen Daten statt WLAN probieren.`); }
+  // 2. Testnachricht an den eigenen Kanal
+  try{
     await ntfySenden(kanal, 'Test von ChaosKalender', 'Push-Nachrichten funktionieren. 🎉 Tippe hier, um ChaosKalender zu öffnen.', '');
-    kontoMeldung('pushMeldung', true, 'Test-Push verschickt – sollte gleich in ntfy erscheinen.');
-  } catch(e){ kontoMeldung('pushMeldung', false, 'Versand fehlgeschlagen: ' + e.message); }
+    html += zeile(true, '2. Testnachricht an ntfy.sh übergeben.');
+  } catch(e){ html += zeile(false, '2. Testnachricht fehlgeschlagen: ' + escapeHtml(e.message)); }
+  html += `<div class="konto-info" style="margin-top:6px;">3. Kommt nichts aufs Handy? Öffne <a href="${NTFY_SERVER}/${encodeURIComponent(kanal)}" target="_blank" rel="noopener">${escapeHtml(NTFY_SERVER.replace('https://',''))}/${escapeHtml(kanal)}</a> im Browser: Steht die Testnachricht dort, ist sie bei ntfy angekommen – dann in der ntfy-App prüfen, ob <b>genau dieser Kanal</b> abonniert ist (Server ntfy.sh) und Mitteilungen erlaubt sind.</div>`;
+  if(box) box.innerHTML = html;
+  if(window.logEvent) window.logEvent('push_test', {ergebnis: box ? box.textContent.slice(0,300) : ''});
 };
 window.ntfyAusschalten = async function(){
   if(!confirm('Push-Nachrichten ausschalten? Danach den Kanal auch in der ntfy-App löschen.')) return;
