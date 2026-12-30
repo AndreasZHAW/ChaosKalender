@@ -206,6 +206,8 @@
   .fc-verlauf{flex:1; overflow-y:auto; background:#E3F2E6; padding:6px 10px 12px; display:flex; flex-direction:column;}
   .fc-verlauf .cm{max-width:80%;}
   .fc-verlauf .cm img{display:block; max-width:100%; max-height:320px; border-radius:6px; margin:2px 0; cursor:zoom-in;}
+  .fc-verlauf .cm.mitbild{width:min(400px, 85%);}
+  .fc-verlauf .cm.mitbild img{width:100%; max-width:100%; height:auto; max-height:none;}
   .fc-verlauf audio{width:220px; max-width:100%; height:36px; margin:2px 0;}
   .fc-verlauf mark{background:#FFE58A; padding:0 1px; border-radius:2px;}
   .cm.fc-ziel{box-shadow:0 0 0 3px #F2C94C;}
@@ -227,6 +229,12 @@
   .fc-vorschau img{max-height:70px; max-width:110px; border-radius:6px;}
   .fc-bildgross{position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:80; display:flex; align-items:center; justify-content:center; cursor:zoom-out;}
   .fc-bildgross img{max-width:96vw; max-height:92vh;}
+  /* Tablet/Computer: Chat in einer mittleren Spalte wie WhatsApp Web, Bilder nicht riesig */
+  @media (min-width:700px){
+    .fc-kopf, .fc-suche, .fc-verlauf, .fc-eingabe, .fc-vorschau{padding-left:max(12px, calc((100% - 820px)/2)); padding-right:max(12px, calc((100% - 820px)/2));}
+    .fc-liste{padding-left:max(0px, calc((100% - 820px)/2)); padding-right:max(0px, calc((100% - 820px)/2));}
+    .fc-verlauf .cm{max-width:72%;}
+  }
   .fc-hinweis{align-self:center; font-size:12px; color:#3F6B50; background:rgba(255,255,255,.7); padding:4px 10px; border-radius:8px; margin-top:10px; text-align:center;}
   /* ---- Vergleich vorher / nachher (Kalenderauszug) ---- */
   .vg{margin:8px 0 6px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:6px 6px 8px; cursor:default;}
@@ -3703,7 +3711,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v99 · 30.12.2026';
+const APP_VERSION = 'v102 · 30.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3724,7 +3732,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=99').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=102').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -6912,14 +6920,24 @@ async function ntfyPlanLoeschen(kanal, seqId){
   const res = await fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/' + encodeURIComponent(seqId), {method:'DELETE'});
   if(!res.ok && res.status !== 404) throw new Error('ntfy ' + res.status);
 }
-let erinnTimer = null, erinnLaeuft = false;
+let erinnTimer = null, erinnLaeuft = false, erinnSofort = false;
 function planeUebergabeErinnerungenBald(sofort){
   clearTimeout(erinnTimer);
+  if(sofort){ erinnSofort = true; try{ localStorage.removeItem('chaos_erinn_pause_bis'); }catch(e){} }
   erinnTimer = setTimeout(planeUebergabeErinnerungen, sofort ? 300 : 4000);
 }
 window.planeUebergabeErinnerungenBald = planeUebergabeErinnerungenBald;
 async function planeUebergabeErinnerungen(){
   if(erinnLaeuft || !window.myUid || !window.__custodyExGeladen || !window.__custodyRulesGeladen) return;
+  // Schonend mit ntfy.sh umgehen: nach einem Fehler 6 Std. Pause, sonst
+  // höchstens alle 20 Min. ein Durchgang (ausser direkt nach dem Einstellen).
+  let pauseBis = 0, letzter = 0;
+  try{ pauseBis = parseInt(localStorage.getItem('chaos_erinn_pause_bis')||'0',10)||0; letzter = parseInt(localStorage.getItem('chaos_erinn_letzter')||'0',10)||0; }catch(e){}
+  if(Date.now() < pauseBis) return;
+  if(!erinnSofort && Date.now() - letzter < 20*60000) return;
+  erinnSofort = false;
+  try{ localStorage.setItem('chaos_erinn_letzter', String(Date.now())); }catch(e){}
+  let anfragenRest = 12;
   const nutzer = (window.allActiveUsers||[]).filter(u=> ['janine','andi'].includes(u.role) && NTFY_KANAL_RE.test(u.ntfyKanal||''));
   if(!nutzer.length) return;
   erinnLaeuft = true;
@@ -6953,8 +6971,10 @@ async function planeUebergabeErinnerungen(){
           const seq = 'ck-'+tag+'-'+n, k = u.ntfyKanal + '|' + seq, w = soll[seq];
           const fp = w ? w.at + '|' + w.text : '';
           if(cache[k] === fp) continue;
+          if(!w && !cache[k]){ cache[k] = ''; continue; } // nichts geplant -> nichts zu löschen
+          if(anfragenRest-- <= 0) throw new Error('weiter beim nächsten Durchgang');
           if(w) await ntfyPlanen(u.ntfyKanal, seq, w.at, w.titel, w.text);
-          else if(cache[k] !== undefined || h > 0 || cache[u.ntfyKanal+'|aus'] !== '1') await ntfyPlanLoeschen(u.ntfyKanal, seq);
+          else await ntfyPlanLoeschen(u.ntfyKanal, seq);
           cache[k] = fp;
         }
       }
@@ -6964,8 +6984,13 @@ async function planeUebergabeErinnerungen(){
     const heuteTag = isoDate(new Date(jetzt - 86400000)).replace(/-/g,'');
     Object.keys(cache).forEach(k=>{ const m = k.match(/\|ck-(\d{8})-/); if(m && m[1] < heuteTag) delete cache[k]; });
   } catch(e){
-    console.warn('Erinnerungen planen fehlgeschlagen:', e);
-    if(window.logEvent) window.logEvent('erinnerung_fehler', {fehler: String(e.message||e).slice(0,200)});
+    const msg = String(e.message||e);
+    if(msg.indexOf('nächsten Durchgang') >= 0){ try{ localStorage.setItem('chaos_erinn_letzter', String(Date.now() - 15*60000)); }catch(_){} }
+    else {
+      console.warn('Erinnerungen planen fehlgeschlagen:', e);
+      try{ localStorage.setItem('chaos_erinn_pause_bis', String(Date.now() + 6*3600000)); }catch(_){}
+      if(window.logEvent) window.logEvent('erinnerung_fehler', {fehler: msg.slice(0,200), pause:'6h'});
+    }
   } finally {
     erinnLsSet(cache);
     erinnLaeuft = false;
@@ -7101,7 +7126,7 @@ async function ntfySenden(kanal, titel, text, hash){
   // JSON an die Wurzel-URL: sicher für Umlaute/„“ im Titel; als text/plain
   // gesendet, damit der Browser keine Vorab-Anfrage (CORS) braucht.
   const res = await fetch(NTFY_SERVER + '/', {
-    method: 'POST',
+    method: 'POST', keepalive: true,
     headers: {'Content-Type': 'text/plain;charset=UTF-8'},
     body: JSON.stringify({
       topic: kanal,
@@ -7174,16 +7199,20 @@ async function benachrichtige(uids, titel, text, hash){
     const ziele = [...new Set(uids||[])].filter(u=> u && u !== window.myUid);
     const zeilen = String(text||'').split('\n').map(z=>z.trim()).filter(z=> z && !/^(Bitte in der App|Du kannst in der App)/.test(z));
     const details = zeilen.slice(1).join('\n') || zeilen.join('\n');
-    let n = 0;
+    let n = 0; const ohne = [], fehl = [];
     for(const uid of ziele){
       const u = (window.allActiveUsers||[]).find(x=>x.uid===uid);
-      if(!u || !NTFY_KANAL_RE.test(u.ntfyKanal||'')) continue;
-      if(await ntfySenden(u.ntfyKanal, titel, details, hash)) n++;
+      if(!u || !NTFY_KANAL_RE.test(u.ntfyKanal||'')){ ohne.push(u ? u.username : '?'); continue; }
+      try{ if(await ntfySenden(u.ntfyKanal, titel, details, hash)) n++; else fehl.push(u.username); }
+      catch(e){ fehl.push(u.username); if(window.logEvent) window.logEvent('push_fehler', {an:u.username, fehler: String(e.message||e).slice(0,300)}); }
     }
     if(n && window.logEvent) window.logEvent('push_gesendet', {anzahl:n, titel});
+    if(ohne.length && window.logEvent) window.logEvent('push_kein_kanal', {an: ohne.join(', '), titel});
+    return {gesendet:n, ohne, fehl};
   } catch(e){
     console.warn('Push fehlgeschlagen:', e);
     if(window.logEvent) window.logEvent('push_fehler', {fehler: String(e.message||e).slice(0,300)});
+    return {gesendet:0, ohne:[], fehl:['?']};
   }
 }
 window.benachrichtige = benachrichtige;
@@ -7397,7 +7426,11 @@ window.fcChatOeffnen = function(uids){
   fc.uids = [...new Set([window.myUid, ...uids])].sort();
   fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
   const andere = fc.uids.filter(u=>u!==window.myUid);
-  document.getElementById('fcTitel').innerHTML = escapeHtml(fcTitel(fc.uids)) + (andere.length>1 ? `<small>Gruppe · ${escapeHtml(fc.uids.map(u=>u===window.myUid?'du':fcName(u)).join(', '))}</small>` : '');
+  const ohnePush = andere.filter(u=>{ const x = (window.allActiveUsers||[]).find(y=>y.uid===u); return !x || !NTFY_KANAL_RE.test(x.ntfyKanal||''); }).map(fcName);
+  const pushTxt = ohnePush.length ? ` · 🔕 ohne Push: ${ohnePush.join(', ')}` : ' · 🔔 alle bekommen Push';
+  document.getElementById('fcTitel').innerHTML = escapeHtml(fcTitel(fc.uids)) + (andere.length>1
+    ? `<small>Gruppe · ${escapeHtml(fc.uids.map(u=>u===window.myUid?'du':fcName(u)).join(', ') + pushTxt)}</small>`
+    : `<small>${escapeHtml(ohnePush.length ? '🔕 bekommt keine Push-Nachrichten (nicht eingerichtet)' : '🔔 bekommt Push-Nachrichten')}</small>`);
   document.getElementById('fcSucheBtn').style.display = '';
   const kannAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const kannScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
@@ -7462,7 +7495,7 @@ function fcVerlaufZeichnen(zielId){
     const neuerTag = !vorher || isoDate(new Date(vorher.zeit)) !== tag;
     const folge = !such && !neuerTag && vorher && vorher.vonUid === m.vonUid;
     if(neuerTag) html += `<div class="cm-tag">${escapeHtml(chatTagText(tag))}</div>`;
-    html += `<div class="cm ${ich?'ich':'andere'}${folge?' folge':''}" id="fcm-${m.id}" ${such?`onclick="fcZuNachricht('${m.id}')" style="cursor:pointer;"`:''}>
+    html += `<div class="cm ${ich?'ich':'andere'}${folge?' folge':''}${m.bild?' mitbild':''}" id="fcm-${m.id}" ${such?`onclick="fcZuNachricht('${m.id}')" style="cursor:pointer;"`:''}>
       ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(ich ? (window.myName||'Du') : (m.vonName||'?'))}</div>` : ''}
       ${m.bild ? `<img src="${m.bild}" alt="Bild" onclick="event.stopPropagation(); fcBildGross(this.src)">` : ''}
       ${m.audio ? `<audio controls preload="metadata" src="${m.audio}"></audio>${m.audioDauer?`<div class="cm-zeit" style="text-align:left;">🎤 ${Math.floor(m.audioDauer/60)}:${String(Math.round(m.audioDauer%60)).padStart(2,'0')}</div>`:''}` : ''}
@@ -7471,6 +7504,7 @@ function fcVerlaufZeichnen(zielId){
     </div>`;
     vorher = m;
   });
+  if(fc.hinweis && fc.hinweis.id === fc.id && Date.now() < fc.hinweis.bis && !such) html += `<div class="fc-hinweis">${escapeHtml(fc.hinweis.text)}</div>`;
   box.innerHTML = html;
   if(zielId){ const el = document.getElementById('fcm-'+zielId); if(el){ el.classList.add('fc-ziel'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('fc-ziel'), 2500); } }
   else if(!such) box.scrollTop = box.scrollHeight;
@@ -7618,14 +7652,27 @@ window.fcSenden = async function(extra){
     if(!fcMsgUnsub && fc.id === id) fcNachrichtenHoeren();
     if(window.logEvent) window.logEvent('chat_nachricht_gesendet', {coll:'chats', mitFoto: !!bild, sprach: !!msg.audio});
     const gruppe = uids.length > 2;
-    benachrichtige(uids.filter(u=>u!==window.myUid), `💬 ${window.myName||'?'}${gruppe ? ' in „' + fcTitel(uids) + '“' : ''}`,
+    const erg = await benachrichtige(uids.filter(u=>u!==window.myUid), `💬 ${window.myName||'?'}${gruppe ? ' in „' + fcTitel(uids) + '“' : ''}`,
       'Nachricht\n' + (text ? text.slice(0,300) : bild ? '📷 Bild' : '🎤 Sprachnachricht'), 'chat=' + id);
+    fcPushHinweis(erg);
   } catch(e){
     alert('Senden fehlgeschlagen: ' + e.message + regelHinweis(e));
     if(ta && text && !ta.value) ta.value = text;
   }
   fcSendKnopf();
 };
+/* Nach dem Senden kurz anzeigen, wer keine Push-Nachricht bekommen hat. */
+function fcPushHinweis(erg){
+  if(!erg) return;
+  const teile = [];
+  if(erg.gesendet) teile.push('🔔 Push an ' + erg.gesendet + (erg.gesendet===1 ? ' Person' : ' Personen') + ' gesendet');
+  if(erg.ohne.length) teile.push('🔕 ' + erg.ohne.join(', ') + ': Push nicht eingerichtet');
+  if(erg.fehl.length) teile.push('⚠️ Push an ' + erg.fehl.join(', ') + ' fehlgeschlagen');
+  if(!teile.length) return;
+  fc.hinweis = {text: teile.join(' · '), bis: Date.now() + 8000, id: fc.id};
+  fcVerlaufZeichnen();
+  setTimeout(()=>{ if(fc.hinweis && Date.now() >= fc.hinweis.bis){ fc.hinweis = null; fcVerlaufZeichnen(); } }, 8100);
+}
 window.fcLoeschen = async function(msgId){
   if(!confirm('Diese Nachricht für alle löschen?')) return;
   try{ await deleteDoc(doc(db,'chats',fc.id,'nachrichten',msgId)); }
