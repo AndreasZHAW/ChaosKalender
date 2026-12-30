@@ -177,6 +177,57 @@
   .cm-senden{background:#1F8A5B; color:#fff; font-size:19px;}
   .cm-unter{display:flex; justify-content:flex-start; margin-top:4px;}
   .cm-sys{align-self:center; max-width:90%; text-align:center; background:#FFF6D6; color:#5C4A12; font-size:11.5px; padding:4px 10px; border-radius:8px; margin-top:8px; box-shadow:0 1px 1px rgba(0,0,0,0.06);}
+
+  /* ====================== FAMILIEN-CHAT (Startseite) ====================== */
+  .fc-fab{position:fixed; right:16px; bottom:18px; width:58px; height:58px; border-radius:50%; background:#1F8A5B; color:#fff; font-size:26px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,.28); cursor:pointer; z-index:40; border:none;}
+  .fc-fab .fc-badge{position:absolute; top:-2px; right:-2px; min-width:20px; height:20px; border-radius:999px; background:var(--holiday-text); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box; border:2px solid #fff;}
+  .fc-ov{position:fixed; inset:0; z-index:70; background:#fff; display:none; flex-direction:column;}
+  .fc-ov.show{display:flex;}
+  .fc-kopf{display:flex; align-items:center; gap:8px; padding:10px 12px; background:#1F6B4A; color:#fff; flex-shrink:0;}
+  .fc-kopf .fc-titel{flex:1; min-width:0; font-weight:700; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .fc-kopf .fc-titel small{display:block; font-weight:400; font-size:11.5px; opacity:.85;}
+  .fc-kbtn{background:none; border:none; color:#fff; font-size:20px; cursor:pointer; padding:4px 8px; border-radius:8px; font-family:inherit;}
+  .fc-suche{display:flex; gap:6px; padding:6px 10px; background:#E3F2E6; border-bottom:1px solid #C3E2CB; flex-shrink:0;}
+  .fc-suche input{flex:1; min-width:0; border:1px solid #C3E2CB; border-radius:18px; padding:8px 12px; font-family:inherit; font-size:15px;}
+  .fc-suche span{font-size:12px; color:#3F6B50; align-self:center; white-space:nowrap;}
+  .fc-liste{flex:1; overflow-y:auto; background:#fff;}
+  .fc-item{display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #EEECE6; cursor:pointer;}
+  .fc-item:active{background:#F4F3EF;}
+  .fc-ava{width:42px; height:42px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:17px;}
+  .fc-item-text{flex:1; min-width:0;}
+  .fc-item-name{font-weight:700; font-size:15px; display:flex; justify-content:space-between; gap:8px;}
+  .fc-item-name small{font-weight:400; font-size:11.5px; color:var(--ink-soft); white-space:nowrap;}
+  .fc-item-letzt{font-size:13px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; display:flex; gap:6px; align-items:center;}
+  .fc-item-letzt .fc-neu{margin-left:auto; flex-shrink:0; min-width:20px; height:20px; border-radius:999px; background:#1F8A5B; color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 6px;}
+  .fc-neubtn{margin:12px 14px; padding:11px; border-radius:12px; border:1px dashed #9FCFAE; background:#F3FAF5; color:#1F6B4A; font-weight:700; font-family:inherit; font-size:14px; cursor:pointer; width:calc(100% - 28px);}
+  .fc-wahl{padding:8px 14px;}
+  .fc-wahl label{display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid #EEECE6; font-size:15px; cursor:pointer;}
+  .fc-wahl input{width:20px; height:20px;}
+  .fc-verlauf{flex:1; overflow-y:auto; background:#E3F2E6; padding:6px 10px 12px; display:flex; flex-direction:column;}
+  .fc-verlauf .cm{max-width:80%;}
+  .fc-verlauf .cm img{display:block; max-width:100%; max-height:320px; border-radius:6px; margin:2px 0; cursor:zoom-in;}
+  .fc-verlauf audio{width:220px; max-width:100%; height:36px; margin:2px 0;}
+  .fc-verlauf mark{background:#FFE58A; padding:0 1px; border-radius:2px;}
+  .cm.fc-ziel{box-shadow:0 0 0 3px #F2C94C;}
+  .fc-del{font-size:11px; color:var(--holiday-text); cursor:pointer; margin-left:8px;}
+  .fc-eingabe{display:flex; align-items:flex-end; gap:6px; padding:8px; background:#E3F2E6; border-top:1px solid #C3E2CB; flex-shrink:0; padding-bottom:max(8px, env(safe-area-inset-bottom));}
+  .fc-eingabe textarea{flex:1; min-width:0; border:none; border-radius:20px; padding:10px 14px; font-family:inherit; font-size:15px; line-height:1.3; resize:none; background:#fff; min-height:42px; max-height:140px; box-sizing:border-box; outline:none; box-shadow:0 1px 1px rgba(0,0,0,.08);}
+  .fc-rund{flex-shrink:0; width:42px; height:42px; border-radius:50%; border:none; display:flex; align-items:center; justify-content:center; font-size:19px; cursor:pointer; background:#fff; box-shadow:0 1px 1px rgba(0,0,0,.08); margin:0;}
+  .fc-rund.gruen{background:#1F8A5B; color:#fff;}
+  .fc-rund.rot{background:var(--holiday-text); color:#fff;}
+  .fc-mehr{position:relative;}
+  .fc-mehr-menue{position:absolute; bottom:50px; left:0; background:#fff; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,.2); padding:6px; display:none; min-width:190px; z-index:3;}
+  .fc-mehr-menue.show{display:block;}
+  .fc-mehr-menue label, .fc-mehr-menue button{display:flex; align-items:center; gap:10px; width:100%; padding:10px; border:none; background:none; font-family:inherit; font-size:14.5px; cursor:pointer; text-align:left; border-radius:8px; box-sizing:border-box;}
+  .fc-mehr-menue label:active, .fc-mehr-menue button:active{background:#F2F1EC;}
+  .fc-aufnahme{flex:1; display:flex; align-items:center; gap:8px; background:#fff; border-radius:20px; padding:0 14px; height:42px; font-size:15px; color:var(--holiday-text); font-weight:700;}
+  .fc-aufnahme .fc-punkt{width:10px; height:10px; border-radius:50%; background:var(--holiday-text); animation:fcBlink 1s infinite;}
+  @keyframes fcBlink{50%{opacity:.25;}}
+  .fc-vorschau{display:flex; align-items:center; gap:8px; padding:6px 10px; background:#E3F2E6; flex-shrink:0;}
+  .fc-vorschau img{max-height:70px; max-width:110px; border-radius:6px;}
+  .fc-bildgross{position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:80; display:flex; align-items:center; justify-content:center; cursor:zoom-out;}
+  .fc-bildgross img{max-width:96vw; max-height:92vh;}
+  .fc-hinweis{align-self:center; font-size:12px; color:#3F6B50; background:rgba(255,255,255,.7); padding:4px 10px; border-radius:8px; margin-top:10px; text-align:center;}
   /* ---- Vergleich vorher / nachher (Kalenderauszug) ---- */
   .vg{margin:8px 0 6px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:6px 6px 8px; cursor:default;}
   .vg-kopf{display:grid; grid-template-columns:30px 1fr 1fr; gap:4px; font-size:11px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.03em; margin-bottom:2px;}
@@ -722,6 +773,18 @@
 
 <!-- ===== KALENDER (aus Paket 1) ===== -->
 <div class="app" id="calendarScreen" style="display:none;">
+  <!-- ===== FAMILIEN-CHAT ===== -->
+  <button class="fc-fab" id="fcFab" title="Chat" onclick="fcOeffnen()">💬<span class="fc-badge" id="fcBadge" style="display:none;"></span></button>
+  <div class="fc-ov" id="fcOv">
+    <div class="fc-kopf">
+      <button class="fc-kbtn" id="fcZurueck" onclick="fcZurueck()" title="Zurück">←</button>
+      <div class="fc-titel" id="fcTitel">Chats</div>
+      <button class="fc-kbtn" id="fcSucheBtn" onclick="fcSucheUmschalten()" title="Im Chat suchen" style="display:none;">🔍</button>
+      <button class="fc-kbtn" onclick="fcSchliessen()" title="Schliessen">✕</button>
+    </div>
+    <div id="fcInhalt" style="flex:1; display:flex; flex-direction:column; min-height:0;"></div>
+  </div>
+
 
   <header class="top">
     <div>
@@ -3640,7 +3703,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v97 · 20.12.2026';
+const APP_VERSION = 'v99 · 30.12.2026';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3661,7 +3724,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=97').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=99').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3738,7 +3801,7 @@ function detectTextScaling(){
 // an firestore.rules hochgezählt (siehe passender Kommentar ganz oben in
 // der Regel-Datei). So lässt sich im Protokoll auf einen Blick prüfen,
 // ob die tatsächlich veröffentlichten Regeln zum App-Stand passen.
-const EXPECTED_RULES_VERSION = 'rules-v13-2026-12-18';
+const EXPECTED_RULES_VERSION = 'rules-v14-2026-12-30';
 
 /* Schutz vor Protokoll-Flut (Kosten/Kontingent): automatische Diagnose-Meldungen
    (Scroll-/Höhen-Messungen, Ansichtswechsel) werden nur im Debug-Modus geschrieben
@@ -3815,7 +3878,7 @@ async function writeLoginLog(user, userData){
     // Admin zur Übersicht/Aufräumen alles sehen kann.
     startAdminRequestListener();
   }
-  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); }
+  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); setTimeout(()=>startFamChatListener(), 800); }
 }
 
 /* Sucht die/den jeweils andere/n Elternteil (role=='janine' oder 'andi',
@@ -7162,7 +7225,13 @@ function pruefeDeepLink(){
   const h = location.hash || '';
   const mTermin = /^#termin=([A-Za-z0-9_-]{1,120})$/.exec(h);
   const mAnfragen = h === '#anfragen';
+  const mChat = /^#chat=([A-Za-z0-9_-]{1,400})$/.exec(h);
   deepLinkErledigt = true;
+  if(mChat){
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    setTimeout(()=> fcOeffnen(mChat[1]), 900);
+    return;
+  }
   if(!mTermin && !mAnfragen) return;
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   const cal = document.getElementById('calendarScreen');
@@ -7174,6 +7243,395 @@ function pruefeDeepLink(){
     } else openRequestsModal();
   }, 700);
 }
+
+
+/* ====================== FAMILIEN-CHAT (wie WhatsApp) ======================
+   Ein Chat pro Personen-Kombination: Dokument chats/{uid1_uid2[_uid3…]}
+   (sortierte UIDs), Nachrichten in chats/{id}/nachrichten. Bilder werden
+   verkleinert, Sprachnachrichten mit niedriger Bitrate aufgenommen, beides
+   direkt im Dokument gespeichert (kein Firebase-Storage nötig). */
+window.__fcChats = [];
+let fcChatsUnsub = null, fcMsgUnsub = null;
+let fc = {ansicht:'liste', id:null, uids:[], msgs:[], suche:'', bild:null, rec:null, ersterLauf:true};
+const FC_MAX_AUDIO_S = 120;
+function fcId(uids){ return [...new Set(uids)].sort().join('_'); }
+function fcName(uid){ const u = (window.allActiveUsers||[]).find(x=>x.uid===uid); return u ? u.username : '?'; }
+function fcAndere(chat){ return (chat.teilnehmer||[]).filter(u=>u!==window.myUid); }
+/* Feste Gruppen: alle, Mutter + Kinder, Vater + Kinder (nur sichtbar, wer dazugehört). */
+function fcGruppen(){
+  const leute = (window.allActiveUsers||[]).filter(u=>u.role && u.role!=='admin');
+  const mit = rollen => leute.filter(u=>rollen.includes(u.role)).map(u=>u.uid);
+  const kinder = mit(['mischa','janosch']);
+  const mama = mit(['janine']), papa = mit(['andi']);
+  const liste = [
+    {key:'alle', label:'Alle', emoji:'👪', uids: leute.map(u=>u.uid)},
+    {key:'mama', label:(fcName(mama[0])||'Mama') + ' & Kinder', emoji:'👩‍👧‍👦', uids: kinder.length && mama.length ? [...mama, ...kinder] : []},
+    {key:'papa', label:(fcName(papa[0])||'Papa') + ' & Kinder', emoji:'👨‍👧‍👦', uids: kinder.length && papa.length ? [...papa, ...kinder] : []}
+  ];
+  const gesehen = new Set();
+  return liste.filter(g=>{
+    if(g.uids.length < 3 || !g.uids.includes(window.myUid)) return false;
+    const id = fcId(g.uids); if(gesehen.has(id)) return false; gesehen.add(id);
+    g.id = id; g.uids = [...new Set(g.uids)].sort(); return true;
+  });
+}
+function fcGruppeVon(uids){ const id = fcId(uids); return fcGruppen().find(g=>g.id===id) || null; }
+function fcTitel(uids){ const g = fcGruppeVon(uids); if(g) return g.label; return uids.filter(u=>u!==window.myUid).map(fcName).join(', ') || 'Chat'; }
+function fcUngelesen(chat){
+  const z = chat.zuletzt; if(!z || z.vonUid === window.myUid) return false;
+  const g = (chat.gelesen||{})[window.myUid] || '';
+  return String(z.zeit||'') > String(g);
+}
+function fcVorschauText(m){ return m ? (m.text ? m.text : m.bild ? '📷 Bild' : m.audio ? '🎤 Sprachnachricht' : '') : ''; }
+function startFamChatListener(){
+  if(fcChatsUnsub || !window.myUid) return;
+  const q = query(collection(db,'chats'), where('teilnehmer','array-contains', window.myUid));
+  fcChatsUnsub = onSnapshot(q, snap=>{
+    const alt = window.__fcChats;
+    window.__fcChats = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    fcBadgeAktualisieren();
+    // Hinweis bei neuer Nachricht, wenn der Chat nicht offen ist
+    if(!fc.ersterLauf){
+      window.__fcChats.forEach(c=>{
+        const a = alt.find(x=>x.id===c.id);
+        if(fcUngelesen(c) && (!a || (a.zuletzt||{}).zeit !== (c.zuletzt||{}).zeit) && !(fcOffen() && fc.id===c.id)){
+          if(window.haptik) haptik('aktion');
+        }
+      });
+    }
+    fc.ersterLauf = false;
+    if(fcOffen() && fc.ansicht==='liste') fcListeZeichnen();
+    if(fcOffen() && fc.ansicht==='chat' && fc.id && !fcMsgUnsub && window.__fcChats.some(c=>c.id===fc.id)) fcNachrichtenHoeren();
+  }, err=> console.error('Chats Fehler:', err));
+}
+window.startFamChatListener = startFamChatListener;
+function fcOffen(){ const o = document.getElementById('fcOv'); return o && o.classList.contains('show'); }
+function fcBadgeAktualisieren(){
+  const n = window.__fcChats.filter(fcUngelesen).length;
+  const b = document.getElementById('fcBadge');
+  if(b){ b.style.display = n ? 'flex' : 'none'; b.textContent = n; }
+}
+window.fcOeffnen = function(chatId){
+  document.getElementById('fcOv').classList.add('show');
+  startFamChatListener();
+  if(chatId){
+    const c = window.__fcChats.find(x=>x.id===chatId);
+    fcChatOeffnen(c ? c.teilnehmer : chatId.split('_'));
+  } else { fc.ansicht = 'liste'; fcListeZeichnen(); }
+};
+window.fcSchliessen = function(){
+  fcAufnahmeAbbrechen();
+  if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
+  fc.id = null; fc.ansicht = 'liste';
+  document.getElementById('fcOv').classList.remove('show');
+};
+window.fcZurueck = function(){
+  if(fc.ansicht === 'liste'){ fcSchliessen(); return; }
+  fcAufnahmeAbbrechen();
+  if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
+  fc.id = null; fc.ansicht = 'liste'; fc.suche = '';
+  fcListeZeichnen();
+};
+function fcAvatar(uids){
+  const g = fcGruppeVon(uids);
+  if(g) return `<div class="fc-ava" style="background:${g.key==='mama'?'var(--a)':g.key==='papa'?'var(--b)':'#1F6B4A'}; font-size:20px;">${g.emoji}</div>`;
+  const andere = uids.filter(u=>u!==window.myUid);
+  const farbe = andere.length===1 ? chatNameFarbe(andere[0], fcName(andere[0])) : '#5B7A66';
+  const zeichen = andere.length===1 ? (fcName(andere[0])[0]||'?').toUpperCase() : '👥';
+  return `<div class="fc-ava" style="background:${farbe};">${escapeHtml(zeichen)}</div>`;
+}
+function fcZeitKurz(iso){
+  if(!iso) return '';
+  const d = new Date(iso), heute = isoDate(new Date());
+  if(isoDate(d) === heute) return d.toLocaleTimeString('de-CH',{hour:'2-digit', minute:'2-digit'});
+  return d.toLocaleDateString('de-CH',{day:'numeric', month:'numeric', year:'2-digit'});
+}
+function fcListeZeichnen(){
+  document.getElementById('fcTitel').innerHTML = 'Chats';
+  document.getElementById('fcSucheBtn').style.display = 'none';
+  const chats = window.__fcChats.slice().sort((a,b)=> String((b.zuletzt||{}).zeit||b.erstelltAm||'').localeCompare(String((a.zuletzt||{}).zeit||a.erstelltAm||'')));
+  let html = `<div class="fc-liste">`;
+  html += `<button class="fc-neubtn" onclick="fcNeuWahl()">✏️ Neuer Chat – an wen?</button>`;
+  // Feste Gruppen zuerst (auch wenn dort noch nichts geschrieben wurde)
+  const gruppen = fcGruppen();
+  const zeile = c=>{
+    const z = c.zuletzt, neu = fcUngelesen(c);
+    const vor = z ? ((z.vonUid===window.myUid ? 'Du: ' : (c.teilnehmer.length>2 ? (z.vonName||'?')+': ' : '')) + fcVorschauText(z)) : (c._leer ? 'Noch keine Nachrichten' : '');
+    const g = fcGruppeVon(c.teilnehmer);
+    const unter = g ? `<span style="font-weight:400; font-size:11.5px; color:var(--ink-soft);"> · ${escapeHtml(c.teilnehmer.filter(u=>u!==window.myUid).map(fcName).join(', '))}</span>` : '';
+    return `<div class="fc-item" onclick='fcChatOeffnen(${JSON.stringify(c.teilnehmer)})'>${fcAvatar(c.teilnehmer)}
+      <div class="fc-item-text"><div class="fc-item-name"><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(fcTitel(c.teilnehmer))}${unter}</span><small>${escapeHtml(z ? fcZeitKurz(z.zeit) : '')}</small></div>
+      <div class="fc-item-letzt" style="${neu?'color:var(--ink); font-weight:700;':''}"><span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(vor)}</span>${neu?'<span class="fc-neu">neu</span>':''}</div></div></div>`;
+  };
+  if(gruppen.length){
+    html += `<div style="font-size:11.5px; font-weight:700; color:var(--ink-soft); padding:4px 14px 2px;">GRUPPEN</div>`;
+    gruppen.forEach(g=>{ html += zeile(chats.find(c=>c.id===g.id) || {id:g.id, teilnehmer:g.uids, _leer:true}); });
+    html += `<div style="font-size:11.5px; font-weight:700; color:var(--ink-soft); padding:10px 14px 2px;">CHATS</div>`;
+  }
+  const gruppenIds = new Set(gruppen.map(g=>g.id));
+  for(let i = chats.length-1; i >= 0; i--) if(gruppenIds.has(chats[i].id)) chats.splice(i,1);
+  // Schnellwahl: Einzelchats mit allen, die noch keinen Chat haben
+  (window.allActiveUsers||[]).filter(u=>u.uid!==window.myUid && !chats.some(c=>c.id===fcId([window.myUid,u.uid]))).forEach(u=>{
+    chats.push({id: fcId([window.myUid,u.uid]), teilnehmer:[window.myUid,u.uid].sort(), _leer:true});
+  });
+  chats.forEach(c=>{ html += zeile(c); });
+  html += `</div>`;
+  document.getElementById('fcInhalt').innerHTML = html;
+}
+window.fcNeuWahl = function(){
+  fc.ansicht = 'wahl';
+  document.getElementById('fcTitel').innerHTML = 'Neuer Chat<small>Personen auswählen – einzeln oder als Gruppe</small>';
+  const leute = (window.allActiveUsers||[]).filter(u=>u.uid!==window.myUid);
+  document.getElementById('fcInhalt').innerHTML = `<div class="fc-liste"><div class="fc-wahl">
+    ${leute.map(u=>`<label><input type="checkbox" class="fc-wahl-cb" value="${escapeHtml(u.uid)}">${fcAvatar([u.uid])}<span>${escapeHtml(u.username)}</span></label>`).join('') || '<div class="empty-note">Keine anderen Personen.</div>'}
+    </div><button class="fc-neubtn" style="border-style:solid; background:#1F8A5B; color:#fff;" onclick="fcWahlOeffnen()">Chat öffnen</button></div>`;
+};
+window.fcWahlOeffnen = function(){
+  const uids = Array.from(document.querySelectorAll('.fc-wahl-cb:checked')).map(c=>c.value);
+  if(!uids.length){ alert('Bitte mindestens eine Person auswählen.'); return; }
+  fcChatOeffnen([window.myUid, ...uids]);
+};
+window.fcChatOeffnen = function(uids){
+  fcAufnahmeAbbrechen();
+  if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
+  fc.uids = [...new Set([window.myUid, ...uids])].sort();
+  fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
+  const andere = fc.uids.filter(u=>u!==window.myUid);
+  document.getElementById('fcTitel').innerHTML = escapeHtml(fcTitel(fc.uids)) + (andere.length>1 ? `<small>Gruppe · ${escapeHtml(fc.uids.map(u=>u===window.myUid?'du':fcName(u)).join(', '))}</small>` : '');
+  document.getElementById('fcSucheBtn').style.display = '';
+  const kannAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const kannScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  document.getElementById('fcInhalt').innerHTML = `
+    <div class="fc-suche" id="fcSuche" style="display:none;"><input type="search" id="fcSucheInput" placeholder="Im Chat suchen …" oninput="fcSucheSetzen(this.value)"><span id="fcTreffer"></span></div>
+    <div class="fc-verlauf" id="fcVerlauf"><div class="fc-hinweis">Lade …</div></div>
+    <div class="fc-vorschau" id="fcVorschau" style="display:none;"><img id="fcVorschauImg"><span style="flex:1; font-size:13px;">Bild wird mitgesendet</span><button class="fc-rund" onclick="fcBildWeg()" title="Bild entfernen">✕</button></div>
+    <div class="fc-eingabe" id="fcEingabe">${fcEingabeHtml()}</div>`;
+  if(window.__fcChats.some(c=>c.id===fc.id)) fcNachrichtenHoeren();
+  else fcVerlaufZeichnen();
+};
+function fcEingabeHtml(){
+  const kannAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const kannScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  return `
+      <div class="fc-mehr">
+        <button class="fc-rund" onclick="document.getElementById('fcMenue').classList.toggle('show')" title="Anhang">📎</button>
+        <div class="fc-mehr-menue" id="fcMenue">
+          <label>🖼️ Bild oder Screenshot aus der Galerie<input type="file" accept="image/*" style="display:none;" onchange="fcBildGewaehlt(event)"></label>
+          <label>📷 Foto aufnehmen<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="fcBildGewaehlt(event)"></label>
+          ${kannScreen ? `<button onclick="fcBildschirmfoto()">🖥️ Bildschirmfoto machen</button>` : ''}
+        </div>
+      </div>
+      <textarea id="fcText" rows="1" maxlength="4000" placeholder="Nachricht" oninput="this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,140)+'px'; fcSendKnopf();" onpaste="fcEinfuegen(event)" onkeydown="if(event.key==='Enter' && (event.ctrlKey||event.metaKey)){fcSenden();}"></textarea>
+      <button class="fc-rund gruen" id="fcSendBtn" onclick="fcSendenOderAufnehmen()" title="${kannAudio?'Sprachnachricht aufnehmen':'Senden'}" data-audio="${kannAudio?'1':''}">${kannAudio?'🎤':'➤'}</button>
+    `;
+}
+function fcNachrichtenHoeren(){
+  if(fcMsgUnsub) fcMsgUnsub();
+  const id = fc.id;
+  fcMsgUnsub = onSnapshot(query(collection(db,'chats',id,'nachrichten'), orderBy('zeit'), limit(1000)), snap=>{
+    if(fc.id !== id) return;
+    fc.msgs = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    fcVerlaufZeichnen();
+    fcGelesenMarkieren();
+  }, err=>{ console.error('Chat-Nachrichten Fehler:', err); const v=document.getElementById('fcVerlauf'); if(v) v.innerHTML = '<div class="fc-hinweis">Fehler beim Laden: '+escapeHtml(err.message)+regelHinweis(err)+'</div>'; });
+}
+function fcGelesenMarkieren(){
+  const c = window.__fcChats.find(x=>x.id===fc.id);
+  if(!c || !fcUngelesen(c)) return;
+  updateDoc(doc(db,'chats',fc.id), {['gelesen.'+window.myUid]: new Date().toISOString()}).catch(e=>console.warn(e));
+}
+function fcMarkieren(text, such){
+  const t = escapeHtml(text);
+  if(!such) return t;
+  const e = escapeHtml(such).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return t.replace(new RegExp('('+e+')','gi'), '<mark>$1</mark>');
+}
+function fcVerlaufZeichnen(zielId){
+  const box = document.getElementById('fcVerlauf');
+  if(!box) return;
+  const such = fc.suche.trim().toLowerCase();
+  const liste = such ? fc.msgs.filter(m=> String(m.text||'').toLowerCase().includes(such)) : fc.msgs;
+  const tr = document.getElementById('fcTreffer');
+  if(tr) tr.textContent = such ? liste.length + ' Treffer' : '';
+  if(!liste.length){ box.innerHTML = `<div class="fc-hinweis">${such ? 'Nichts gefunden.' : 'Noch keine Nachrichten – schreib die erste. 👋'}</div>`; return; }
+  const gruppe = fc.uids.length > 2;
+  let html = '', vorher = null;
+  liste.forEach(m=>{
+    const ich = m.vonUid === window.myUid;
+    const zs = new Date(m.zeit), tag = isoDate(zs);
+    const neuerTag = !vorher || isoDate(new Date(vorher.zeit)) !== tag;
+    const folge = !such && !neuerTag && vorher && vorher.vonUid === m.vonUid;
+    if(neuerTag) html += `<div class="cm-tag">${escapeHtml(chatTagText(tag))}</div>`;
+    html += `<div class="cm ${ich?'ich':'andere'}${folge?' folge':''}" id="fcm-${m.id}" ${such?`onclick="fcZuNachricht('${m.id}')" style="cursor:pointer;"`:''}>
+      ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(ich ? (window.myName||'Du') : (m.vonName||'?'))}</div>` : ''}
+      ${m.bild ? `<img src="${m.bild}" alt="Bild" onclick="event.stopPropagation(); fcBildGross(this.src)">` : ''}
+      ${m.audio ? `<audio controls preload="metadata" src="${m.audio}"></audio>${m.audioDauer?`<div class="cm-zeit" style="text-align:left;">🎤 ${Math.floor(m.audioDauer/60)}:${String(Math.round(m.audioDauer%60)).padStart(2,'0')}</div>`:''}` : ''}
+      ${m.text ? `<div class="cm-text">${fcMarkieren(m.text, such)}</div>` : ''}
+      <div class="cm-zeit">${escapeHtml(zs.toLocaleTimeString('de-CH',{hour:'2-digit', minute:'2-digit'}))}${ich && !such ? `<span class="fc-del" onclick="event.stopPropagation(); fcLoeschen('${m.id}')" title="Nachricht löschen">🗑</span>` : ''}</div>
+    </div>`;
+    vorher = m;
+  });
+  box.innerHTML = html;
+  if(zielId){ const el = document.getElementById('fcm-'+zielId); if(el){ el.classList.add('fc-ziel'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('fc-ziel'), 2500); } }
+  else if(!such) box.scrollTop = box.scrollHeight;
+}
+window.fcSucheUmschalten = function(){
+  const s = document.getElementById('fcSuche'); if(!s) return;
+  const an = s.style.display === 'none';
+  s.style.display = an ? 'flex' : 'none';
+  if(an) document.getElementById('fcSucheInput').focus();
+  else { fc.suche = ''; fcVerlaufZeichnen(); }
+};
+window.fcSucheSetzen = function(v){ fc.suche = v; fcVerlaufZeichnen(); };
+window.fcZuNachricht = function(id){
+  fc.suche = ''; const s = document.getElementById('fcSuche'); if(s){ s.style.display='none'; document.getElementById('fcSucheInput').value=''; }
+  fcVerlaufZeichnen(id);
+};
+window.fcBildGross = function(src){
+  const d = document.createElement('div'); d.className = 'fc-bildgross';
+  d.innerHTML = `<img src="${src}">`; d.onclick = ()=> d.remove(); document.body.appendChild(d);
+};
+function fcSendKnopf(){
+  const b = document.getElementById('fcSendBtn'); if(!b || fc.rec) return;
+  const t = (document.getElementById('fcText')||{}).value || '';
+  const audio = b.dataset.audio && !t.trim() && !fc.bild;
+  b.textContent = audio ? '🎤' : '➤';
+  b.title = audio ? 'Sprachnachricht aufnehmen' : 'Senden';
+}
+window.fcSendKnopf = fcSendKnopf;
+window.fcSendenOderAufnehmen = function(){
+  if(fc.rec){ fcAufnahmeStopp(true); return; }
+  const b = document.getElementById('fcSendBtn');
+  if(b && b.textContent === '🎤') fcAufnahmeStart(); else fcSenden();
+};
+/* ---- Bilder ---- */
+function fcBildVerkleinern(quelle, cb){
+  const img = new Image();
+  img.onload = ()=>{
+    const maxSeite = 1280, sc = Math.min(1, maxSeite/Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width*sc)); c.height = Math.max(1, Math.round(img.height*sc));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.72, url = c.toDataURL('image/jpeg', q);
+    while(url.length > 650000 && q > 0.35){ q -= 0.1; url = c.toDataURL('image/jpeg', q); }
+    cb(url);
+  };
+  img.onerror = ()=> alert('Dieses Bild konnte nicht gelesen werden.');
+  img.src = quelle;
+}
+function fcBildSetzen(url){
+  fc.bild = url;
+  document.getElementById('fcVorschauImg').src = url;
+  document.getElementById('fcVorschau').style.display = 'flex';
+  fcSendKnopf();
+}
+window.fcBildGewaehlt = function(ev){
+  const f = ev.target.files[0]; ev.target.value = '';
+  document.getElementById('fcMenue').classList.remove('show');
+  if(!f) return;
+  const r = new FileReader(); r.onload = e=> fcBildVerkleinern(e.target.result, fcBildSetzen); r.readAsDataURL(f);
+};
+window.fcEinfuegen = function(ev){
+  const it = Array.from((ev.clipboardData||{}).items||[]).find(i=>i.type && i.type.startsWith('image/'));
+  if(!it) return;
+  ev.preventDefault();
+  const f = it.getAsFile(); const r = new FileReader(); r.onload = e=> fcBildVerkleinern(e.target.result, fcBildSetzen); r.readAsDataURL(f);
+};
+window.fcBildWeg = function(){ fc.bild = null; document.getElementById('fcVorschau').style.display = 'none'; fcSendKnopf(); };
+window.fcBildschirmfoto = async function(){
+  document.getElementById('fcMenue').classList.remove('show');
+  try{
+    const stream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:false});
+    const v = document.createElement('video'); v.srcObject = stream; v.muted = true; await v.play();
+    await new Promise(r=>setTimeout(r, 300));
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    stream.getTracks().forEach(t=>t.stop());
+    fcBildVerkleinern(c.toDataURL('image/png'), fcBildSetzen);
+  } catch(e){ if(e && e.name !== 'NotAllowedError') alert('Bildschirmfoto nicht möglich: ' + e.message); }
+};
+/* ---- Sprachnachricht ---- */
+async function fcAufnahmeStart(){
+  let stream;
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
+  catch(e){ alert('Kein Zugriff aufs Mikrofon. Bitte im Browser erlauben.'); return; }
+  const typ = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'].find(t=> MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  let rec;
+  try{ rec = new MediaRecorder(stream, typ ? {mimeType:typ, audioBitsPerSecond:24000} : {audioBitsPerSecond:24000}); }
+  catch(e){ rec = new MediaRecorder(stream); }
+  const teile = [];
+  rec.ondataavailable = e=>{ if(e.data && e.data.size) teile.push(e.data); };
+  fc.rec = {rec, stream, teile, start: Date.now(), senden:false, typ: rec.mimeType || typ || 'audio/webm'};
+  rec.onstop = ()=>{
+    const r = fc.rec; fc.rec = null;
+    stream.getTracks().forEach(t=>t.stop());
+    clearInterval(r && r.uhr);
+    fcEingabeNormal();
+    if(!r || !r.senden || !teile.length) return;
+    const dauer = Math.round((Date.now() - r.start)/1000);
+    const blob = new Blob(teile, {type: r.typ});
+    if(blob.size > 700000){ alert('Die Sprachnachricht ist zu lang. Bitte kürzer aufnehmen.'); return; }
+    const fr = new FileReader(); fr.onload = ()=> fcSenden({audio: fr.result, audioDauer: dauer}); fr.readAsDataURL(blob);
+  };
+  rec.start(1000);
+  const eing = document.getElementById('fcEingabe');
+  eing.innerHTML = `<button class="fc-rund rot" onclick="fcAufnahmeAbbrechen()" title="Verwerfen">🗑</button>
+    <div class="fc-aufnahme"><span class="fc-punkt"></span><span id="fcRecZeit">0:00</span><span style="font-weight:400; font-size:12px; color:var(--ink-soft);">Aufnahme läuft …</span></div>
+    <button class="fc-rund gruen" onclick="fcAufnahmeStopp(true)" title="Senden">➤</button>`;
+  fc.rec.uhr = setInterval(()=>{
+    if(!fc.rec) return;
+    const s = Math.floor((Date.now()-fc.rec.start)/1000);
+    const el = document.getElementById('fcRecZeit'); if(el) el.textContent = Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    if(s >= FC_MAX_AUDIO_S) fcAufnahmeStopp(true);
+  }, 250);
+}
+window.fcAufnahmeStopp = function(senden){ if(!fc.rec) return; fc.rec.senden = !!senden; try{ fc.rec.rec.stop(); }catch(e){} };
+function fcAufnahmeAbbrechen(){ if(fc.rec) fcAufnahmeStopp(false); }
+window.fcAufnahmeAbbrechen = fcAufnahmeAbbrechen;
+function fcEingabeNormal(){
+  const e = document.getElementById('fcEingabe');
+  if(e && fc.ansicht==='chat'){ e.innerHTML = fcEingabeHtml(); fcSendKnopf(); }
+}
+/* ---- Senden ---- */
+window.fcSenden = async function(extra){
+  if(!fc.id) return;
+  const ta = document.getElementById('fcText');
+  const text = extra ? '' : ((ta && ta.value) || '').trim().slice(0,4000);
+  const bild = extra ? null : fc.bild;
+  if(!text && !bild && !(extra && extra.audio)) return;
+  const jetzt = new Date().toISOString();
+  const msg = {vonUid: window.myUid, vonName: window.myName||'?', zeit: jetzt, text};
+  if(bild) msg.bild = bild;
+  if(extra && extra.audio){ msg.audio = extra.audio; msg.audioDauer = extra.audioDauer||0; }
+  const id = fc.id, uids = fc.uids.slice();
+  try{
+    const vorhanden = window.__fcChats.find(c=>c.id===id);
+    if(!vorhanden){
+      const namen = {}; uids.forEach(u=> namen[u] = (u===window.myUid ? (window.myName||fcName(u)) : fcName(u)));
+      await setDoc(doc(db,'chats',id), {teilnehmer: uids, namen, erstelltAm: jetzt, gelesen: {[window.myUid]: jetzt}});
+      window.__fcChats.push({id, teilnehmer: uids, gelesen:{}});
+    }
+    if(ta && !extra){ ta.value = ''; ta.style.height = ''; }
+    if(bild) fcBildWeg();
+    await addDoc(collection(db,'chats',id,'nachrichten'), msg);
+    await updateDoc(doc(db,'chats',id), {zuletzt: {vonUid: msg.vonUid, vonName: msg.vonName, zeit: jetzt, text: text.slice(0,140), bild: !!bild, audio: !!msg.audio}, ['gelesen.'+window.myUid]: jetzt});
+    if(!fcMsgUnsub && fc.id === id) fcNachrichtenHoeren();
+    if(window.logEvent) window.logEvent('chat_nachricht_gesendet', {coll:'chats', mitFoto: !!bild, sprach: !!msg.audio});
+    const gruppe = uids.length > 2;
+    benachrichtige(uids.filter(u=>u!==window.myUid), `💬 ${window.myName||'?'}${gruppe ? ' in „' + fcTitel(uids) + '“' : ''}`,
+      'Nachricht\n' + (text ? text.slice(0,300) : bild ? '📷 Bild' : '🎤 Sprachnachricht'), 'chat=' + id);
+  } catch(e){
+    alert('Senden fehlgeschlagen: ' + e.message + regelHinweis(e));
+    if(ta && text && !ta.value) ta.value = text;
+  }
+  fcSendKnopf();
+};
+window.fcLoeschen = async function(msgId){
+  if(!confirm('Diese Nachricht für alle löschen?')) return;
+  try{ await deleteDoc(doc(db,'chats',fc.id,'nachrichten',msgId)); }
+  catch(e){ alert('Löschen fehlgeschlagen: ' + e.message + regelHinweis(e)); }
+};
+document.addEventListener('click', e=>{ const m = document.getElementById('fcMenue'); if(m && m.classList.contains('show') && !e.target.closest('.fc-mehr')) m.classList.remove('show'); });
 
 window.handleLogout = async function(){
   await signOut(auth);
