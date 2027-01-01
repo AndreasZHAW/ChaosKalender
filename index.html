@@ -3739,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v106 · 01.01.2027';
+const APP_VERSION = 'v107 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3760,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=106').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=107').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -7364,19 +7364,60 @@ function pruefeDeepLink(){
 window.__fcChats = [];
 let fcChatsUnsub = null, fcMsgUnsub = null;
 let fc = {ansicht:'liste', id:null, uids:[], msgs:[], suche:'', bild:null, rec:null, ersterLauf:true};
-/* Zurück-Taste (Android/Browser): Der Chat legt eigene Einträge in den Browser-Verlauf.
-   Stufe 1 = Chat-Liste offen, Stufe 2 = ein einzelner Chat (oder "Neuer Chat") offen.
-   Zurück schliesst so zuerst den Chat, dann die Liste, und erst danach verlässt man den Kalender. */
-let fcHist = 0, fcPopIgnorieren = 0;
-function fcHistSoll(n){ try{ while(fcHist < n){ fcHist++; history.pushState({ckChat: fcHist}, ''); } }catch(e){} }
+/* ---- Zurück-Taste (Android/Browser) für ALLE Fenster ----
+   Jedes Fenster (class="overlay" mit "show", dazu der Chat) bekommt beim Öffnen einen
+   eigenen Eintrag im Browser-Verlauf. "Zurück" schliesst so immer zuerst das oberste
+   Fenster; erst wenn keines mehr offen ist, verlässt man den Kalender.
+   Im Chat gibt es zwei Stufen: Chat-Liste ("fcOv") und ein offener Chat ("fc2"). */
+const ckStapel = []; let ckIgnor = 0, ckNachholen = 0; const ckPopZu = new Set();
+function ckPush(key){
+  ckStapel.push(key);
+  if(ckIgnor > 0){ ckNachholen++; return; }   // läuft gerade ein Zurück -> Eintrag danach nachholen
+  try{ history.pushState({ck: ckStapel.length}, ''); }catch(e){}
+}
+function ckEntfernen(keys){   // Fenster wurde per Knopf geschlossen -> eigene Verlaufseinträge zurücknehmen
+  let k = 0;
+  keys.forEach(key=>{ const i = ckStapel.lastIndexOf(key); if(i >= 0){ ckStapel.splice(i,1); k++; } });
+  const d = Math.min(k, ckNachholen); ckNachholen -= d; k -= d;   // noch nicht eingetragene zuerst
+  if(k){ ckIgnor++; try{ history.go(-k); }catch(e){ ckIgnor--; } }
+}
+function ckSchliessenDurchZurueck(key){
+  if(key === 'fc2'){ if(fc.ansicht !== 'liste') fcZurueckIntern(); return; }
+  const el = document.getElementById(key);
+  if(!el || !el.classList.contains('show')) return;
+  ckPopZu.add(key);
+  const spezial = {fcOv: ()=>fcSchliessenIntern(), wochenueberblickOverlay: ()=>window.wuebSchliessen && wuebSchliessen(),
+                   serieOverlay: ()=>window.serieEditorZu && serieEditorZu(), overlay: ()=>window.closeModal && closeModal()}[key];
+  try{ if(spezial) spezial(); }catch(e){ console.warn(e); }
+  if(el.classList.contains('show')) el.classList.remove('show');
+}
 window.addEventListener('popstate', e=>{
-  const stufe = (e.state && e.state.ckChat) || 0;
-  if(fcPopIgnorieren > 0){ fcPopIgnorieren--; return; }   // vom Chat selbst ausgelöst
-  const war = fcHist; fcHist = stufe;
-  if(!fcOffen() || stufe >= war) return;
-  if(stufe === 0) fcSchliessenIntern();
-  else if(fc.ansicht !== 'liste') fcZurueckIntern();
+  if(ckIgnor > 0){                          // vom Kalender selbst ausgelöst
+    ckIgnor--;
+    if(ckIgnor === 0 && ckNachholen > 0){
+      const basis = ckStapel.length - ckNachholen;
+      for(let i = 1; i <= ckNachholen; i++){ try{ history.pushState({ck: basis + i}, ''); }catch(e){} }
+      ckNachholen = 0;
+    }
+    return;
+  }
+  const ziel = (e.state && e.state.ck) || 0;
+  while(ckStapel.length > ziel) ckSchliessenDurchZurueck(ckStapel.pop());
 });
+function ckFensterBeobachten(){
+  document.querySelectorAll('.overlay[id], #fcOv').forEach(el=>{
+    if(el.__ckBeobachtet) return; el.__ckBeobachtet = true;
+    new MutationObserver(()=>{
+      const id = el.id, offen = el.classList.contains('show'), drin = ckStapel.includes(id);
+      if(offen && !drin) ckPush(id);
+      else if(!offen){
+        if(ckPopZu.has(id)){ ckPopZu.delete(id); return; }
+        if(drin) ckEntfernen(id === 'fcOv' ? ['fc2','fcOv'] : [id]);
+      }
+    }).observe(el, {attributes:true, attributeFilter:['class']});
+  });
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ckFensterBeobachten); else ckFensterBeobachten();
 const FC_MAX_AUDIO_S = 120;
 function fcId(uids){ return [...new Set(uids)].sort().join('_'); }
 function fcName(uid){ const u = (window.allActiveUsers||[]).find(x=>x.uid===uid); return u ? u.username : '?'; }
@@ -7437,8 +7478,8 @@ function fcBadgeAktualisieren(){
   if(b){ b.style.display = n ? 'flex' : 'none'; b.textContent = n; }
 }
 window.fcOeffnen = function(chatId){
+  if(!ckStapel.includes('fcOv')) ckPush('fcOv');
   document.getElementById('fcOv').classList.add('show');
-  fcHistSoll(1);
   startFamChatListener();
   if(chatId){
     const c = window.__fcChats.find(x=>x.id===chatId);
@@ -7446,8 +7487,7 @@ window.fcOeffnen = function(chatId){
   } else { fc.ansicht = 'liste'; fcListeZeichnen(); }
 };
 window.fcSchliessen = function(){
-  if(fcHist > 0){ const n = fcHist; fcHist = 0; fcPopIgnorieren++; try{ history.go(-n); }catch(e){ fcPopIgnorieren--; } }
-  fcSchliessenIntern();
+  fcSchliessenIntern();   // der Fenster-Stapel nimmt die Verlaufseinträge selbst zurück
 };
 function fcSchliessenIntern(){
   fcAufnahmeAbbrechen();
@@ -7457,7 +7497,7 @@ function fcSchliessenIntern(){
 }
 window.fcZurueck = function(){
   if(fc.ansicht === 'liste'){ fcSchliessen(); return; }
-  if(fcHist >= 2){ fcHist = 1; fcPopIgnorieren++; try{ history.back(); }catch(e){ fcPopIgnorieren--; } }
+  if(ckStapel.includes('fc2')) ckEntfernen(['fc2']);
   fcZurueckIntern();
 };
 function fcZurueckIntern(){
@@ -7513,7 +7553,7 @@ function fcListeZeichnen(){
   document.getElementById('fcInhalt').innerHTML = html;
 }
 window.fcNeuWahl = function(){
-  fc.ansicht = 'wahl'; fcHistSoll(2);
+  fc.ansicht = 'wahl'; if(!ckStapel.includes('fc2')) ckPush('fc2');
   document.getElementById('fcTitel').innerHTML = 'Neuer Chat<small>Personen auswählen – einzeln oder als Gruppe</small>';
   const leute = (window.allActiveUsers||[]).filter(u=>u.uid!==window.myUid);
   document.getElementById('fcInhalt').innerHTML = `<div class="fc-liste"><div class="fc-wahl">
@@ -7530,7 +7570,7 @@ window.fcChatOeffnen = function(uids){
   if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
   fc.uids = [...new Set([window.myUid, ...uids])].sort();
   fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
-  fcHistSoll(2);
+  if(!ckStapel.includes('fc2')) ckPush('fc2');
   const andere = fc.uids.filter(u=>u!==window.myUid);
   const ohnePush = andere.filter(u=>{ const x = (window.allActiveUsers||[]).find(y=>y.uid===u); return !x || !NTFY_KANAL_RE.test(x.ntfyKanal||''); }).map(fcName);
   const pushTxt = ohnePush.length ? ` · 🔕 ohne Push: ${ohnePush.join(', ')}` : ' · 🔔 alle bekommen Push';
