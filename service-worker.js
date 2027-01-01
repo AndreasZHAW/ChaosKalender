@@ -1,7 +1,9 @@
 // ChaosKalender Service Worker
 // WICHTIG: CACHE_NAME bei jedem Deployment hochzählen (v5, v6, ...),
 // sonst bleiben alte Dateien im Cache hängen und Updates kommen nicht an.
-const CACHE_NAME = 'chaoskalender-v105';
+const CACHE_NAME = 'chaoskalender-v106';
+// Eigener, dauerhafter Zwischenspeicher für unveränderliche Bibliotheken (bleibt über Updates erhalten).
+const LIB_CACHE = 'chaoskalender-libs-1';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +22,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== LIB_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -44,8 +46,29 @@ function istCachebar(request){
   return CACHEBARE_FREMDE_HOSTS.includes(url.hostname);
 }
 
+// Schnellstart: Die Firebase-Skripte (feste Versionsnummer im Pfad) und
+// Schrift-Dateien ändern sich nie – die kommen direkt aus dem Zwischenspeicher
+// (Cache zuerst), nur beim allerersten Mal aus dem Netz.
+function istUnveraenderlich(request){
+  const url = new URL(request.url);
+  return (url.hostname === 'www.gstatic.com' && /^\/firebasejs\/\d+\.\d+\.\d+\//.test(url.pathname))
+      || url.hostname === 'fonts.gstatic.com';
+}
+
 self.addEventListener('fetch', (event) => {
   if(!istCachebar(event.request)) return; // nicht anfassen -> normales Browser-Verhalten
+  if(istUnveraenderlich(event.request)){
+    event.respondWith(
+      caches.match(event.request).then((treffer) => treffer || fetch(event.request).then((response) => {
+        if(response && response.ok){
+          const clone = response.clone();
+          caches.open(LIB_CACHE).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return response;
+      }))
+    );
+    return;
+  }
   event.respondWith(
     fetch(event.request)
       .then((response) => {

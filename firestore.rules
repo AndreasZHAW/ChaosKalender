@@ -1,7 +1,18 @@
 rules_version = '2';
 
 // ChaosKalender – Firestore-Sicherheitsregeln
-// REGEL-VERSION: rules-v14-2026-12-30
+// REGEL-VERSION: rules-v15-2027-01-01
+//
+// Neu in v15 (Sicherheits-Härtung Familien-Chat):
+//  * Ein Chat kann nur unter der ID angelegt werden, die genau aus seinen
+//    Teilnehmenden besteht. So kann niemand einen fremden Chat (z.B. zwischen
+//    zwei anderen Personen) vorab anlegen und sich selbst hineinschmuggeln.
+//  * Nachrichten: nur bekannte Felder; Bilder nur als echtes Bild
+//    (data:image/...), Sprachnachrichten nur als echte Tonaufnahme
+//    (data:audio/...). Keine fremden Adressen, kein versteckter Code.
+//  * Nachrichten-IDs nur aus harmlosen Zeichen.
+//  * Am Chat-Dokument dürfen Teilnehmende nur "gelesen", "zuletzt" und
+//    "namen" ändern.
 //
 // Neu in v14: Familien-Chat (chats/{id} + chats/{id}/nachrichten). Lesen und
 // schreiben dürfen nur die Personen, die im Chat sind ("teilnehmer").
@@ -292,9 +303,12 @@ service cloud.firestore {
                     && request.auth.uid in request.resource.data.teilnehmer
                     && request.resource.data.teilnehmer.size() >= 2
                     && request.resource.data.teilnehmer.size() <= 10
-                    && chatId.size() <= 400;
+                    && chatId.matches('[A-Za-z0-9_-]{1,400}')
+                    && request.resource.data.teilnehmer.join('_') == chatId
+                    && request.resource.data.keys().hasOnly(['teilnehmer', 'namen', 'erstelltAm', 'gelesen']);
       allow update: if isActive() && request.auth.uid in resource.data.teilnehmer
-                    && request.resource.data.teilnehmer == resource.data.teilnehmer;
+                    && request.resource.data.teilnehmer == resource.data.teilnehmer
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gelesen', 'zuletzt', 'namen']);
       allow delete: if isAdmin();
 
       match /nachrichten/{msgId} {
@@ -303,10 +317,18 @@ service cloud.firestore {
                  && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.teilnehmer;
         }
         allow read: if imChat();
-        allow create: if imChat()
+        allow create: if imChat() && okId(msgId)
+                      && request.resource.data.keys().hasOnly(['vonUid', 'vonName', 'zeit', 'text', 'bild', 'audio', 'audioDauer'])
                       && request.resource.data.vonUid == request.auth.uid
+                      && okStr(request.resource.data.get('vonName', ''), 100)
+                      && okStr(request.resource.data.get('zeit', ''), 40)
                       && request.resource.data.get('text', '') is string
-                      && request.resource.data.get('text', '').size() <= 4000;
+                      && request.resource.data.get('text', '').size() <= 4000
+                      && (!('bild' in request.resource.data)
+                          || request.resource.data.bild.matches('data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+'))
+                      && (!('audio' in request.resource.data)
+                          || request.resource.data.audio.matches('data:audio/[A-Za-z0-9.+-]+(;[A-Za-z0-9=.,+-]+)*;base64,[A-Za-z0-9+/=]+'))
+                      && request.resource.data.get('audioDauer', 0) is number;
         allow delete: if (imChat() && resource.data.vonUid == request.auth.uid) || isAdmin();
       }
     }

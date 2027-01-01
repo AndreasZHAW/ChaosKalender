@@ -12,6 +12,15 @@
 <title>ChaosKalender</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#C0392B">
+<script>/* Schnellstart: war diese Person schon angemeldet, zeigen wir statt der Anmeldeseite sofort einen Ladebildschirm. */
+try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement.classList.add('ck-schnell'); }catch(e){}</script>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -480,6 +489,12 @@
   .footnote{margin-top:16px; font-size:11px; color:var(--ink-soft); text-align:center; line-height:1.5;}
 
   /* ===== AUTH / ADMIN SCREENS ===== */
+  html.ck-schnell #authScreen{display:none !important;}
+  #ckStart{display:none; position:fixed; inset:0; z-index:5000; background:#FAF8F3; flex-direction:column; align-items:center; justify-content:center; gap:14px; font-family:inherit;}
+  html.ck-schnell #ckStart{display:flex;}
+  #ckStart .ck-logo{font-size:30px; font-weight:700; color:#C0392B; letter-spacing:.5px;}
+  #ckStart .ck-dreh{width:34px; height:34px; border:4px solid #E8E3D8; border-top-color:#C0392B; border-radius:50%; animation:ckDreh .8s linear infinite;}
+  @keyframes ckDreh{to{transform:rotate(360deg);}}
   .auth-wrap{max-width:380px; margin:0 auto; padding:60px 20px; min-height:100vh; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center;}
   .auth-logo{font-weight:700; font-size:22px; text-align:center; margin-bottom:4px;}
   .auth-sub{font-size:12.5px; color:var(--ink-soft); text-align:center; margin-bottom:28px;}
@@ -632,6 +647,7 @@
 </head>
 <body>
 <!-- ===== LOGIN / REGISTRIERUNG ===== -->
+<div id="ckStart"><div class="ck-logo">ChaosKalender</div><div class="ck-dreh"></div></div>
 <div class="auth-wrap" id="authScreen">
   <div class="auth-logo">ChaosKalender</div>
   <div class="auth-sub">Janine · Andi · Janosch · Mischa</div>
@@ -1010,6 +1026,17 @@ function jsArg(v){
 }
 const SAFE_ID_RE = /^[A-Za-z0-9_.-]{1,120}$/;
 function idOk(id){ return typeof id === 'string' && SAFE_ID_RE.test(id); }
+/* Nur echte Sprachaufnahmen (data:audio/...;base64) zulassen – nie fremde Adressen oder Code. */
+function safeAudioSrc(p){
+  return (typeof p === 'string' && p.length < 1200000 && /^data:audio\/[a-z0-9.+-]+(?:; ?[a-z0-9=.,+-]+)*;base64,[A-Za-z0-9+\/=]+$/i.test(p)) ? p : '';
+}
+/* Harmlose IDs (Firestore-Dokument-IDs, UIDs) – alles andere wird nicht angezeigt. */
+function safeId(v){ return typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(v); }
+/* Angezeigter Name: immer aus dem Profil zur UID, nicht aus dem Feld, das der Absender selbst mitschickt. */
+function chatAbsenderName(uid, fallback){
+  const u = (window.allActiveUsers||[]).find(x=>x.uid===uid);
+  return u && u.username ? u.username : (fallback || '?');
+}
 function safePhotoSrc(p){
   return (typeof p === 'string' && p.length < 1200000 && /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : '';
 }
@@ -3712,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v105 · 30.12.2026';
+const APP_VERSION = 'v106 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3733,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=105').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=106').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3810,7 +3837,7 @@ function detectTextScaling(){
 // an firestore.rules hochgezählt (siehe passender Kommentar ganz oben in
 // der Regel-Datei). So lässt sich im Protokoll auf einen Blick prüfen,
 // ob die tatsächlich veröffentlichten Regeln zum App-Stand passen.
-const EXPECTED_RULES_VERSION = 'rules-v14-2026-12-30';
+const EXPECTED_RULES_VERSION = 'rules-v15-2027-01-01';
 
 /* Schutz vor Protokoll-Flut (Kosten/Kontingent): automatische Diagnose-Meldungen
    (Scroll-/Höhen-Messungen, Ansichtswechsel) werden nur im Debug-Modus geschrieben
@@ -4969,7 +4996,7 @@ function renderSingleChatMsgHtml(m, coll, key, idx, vorher){
   const zeit = zs && !isNaN(zs) ? zs.toLocaleTimeString('de-CH',{hour:'2-digit', minute:'2-digit'}) : '';
   return `${neuerTag ? `<div class="cm-tag">${escapeHtml(chatTagText(tag))}</div>` : ''}
     <div class="cm ${ich?'ich':'andere'}${folge?' folge':''}${brauchtMeineBestaetigung?' wichtig':''}">
-      ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(m.vonName||'?')}</div>` : ''}
+      ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(chatAbsenderName(m.vonUid, m.vonName))}</div>` : ''}
       ${m.text ? `<div class="cm-text">${escapeHtml(m.text)}</div>` : ''}
       ${photoHtml}
       ${bestaetigungsStatusHtml}
@@ -6620,8 +6647,10 @@ window.submitCounter = async function(id){
     betreuungMailText(r, {neuVon, neuBis, grund}, `${window.myName||'?'} macht einen Gegenvorschlag zur Betreuungs-Änderung:`), 'anfragen');
 };
 
+setTimeout(()=> document.documentElement.classList.remove('ck-schnell'), 12000);
 const screenDisplay = { authScreen:'flex', pendingScreen:'block', adminScreen:'block', calendarScreen:'block' };
 function showScreen(id){
+  document.documentElement.classList.remove('ck-schnell');
   Object.keys(screenDisplay).forEach(s=>{
     document.getElementById(s).style.display = (s===id) ? screenDisplay[s] : 'none';
   });
@@ -7335,6 +7364,19 @@ function pruefeDeepLink(){
 window.__fcChats = [];
 let fcChatsUnsub = null, fcMsgUnsub = null;
 let fc = {ansicht:'liste', id:null, uids:[], msgs:[], suche:'', bild:null, rec:null, ersterLauf:true};
+/* Zurück-Taste (Android/Browser): Der Chat legt eigene Einträge in den Browser-Verlauf.
+   Stufe 1 = Chat-Liste offen, Stufe 2 = ein einzelner Chat (oder "Neuer Chat") offen.
+   Zurück schliesst so zuerst den Chat, dann die Liste, und erst danach verlässt man den Kalender. */
+let fcHist = 0, fcPopIgnorieren = 0;
+function fcHistSoll(n){ try{ while(fcHist < n){ fcHist++; history.pushState({ckChat: fcHist}, ''); } }catch(e){} }
+window.addEventListener('popstate', e=>{
+  const stufe = (e.state && e.state.ckChat) || 0;
+  if(fcPopIgnorieren > 0){ fcPopIgnorieren--; return; }   // vom Chat selbst ausgelöst
+  const war = fcHist; fcHist = stufe;
+  if(!fcOffen() || stufe >= war) return;
+  if(stufe === 0) fcSchliessenIntern();
+  else if(fc.ansicht !== 'liste') fcZurueckIntern();
+});
 const FC_MAX_AUDIO_S = 120;
 function fcId(uids){ return [...new Set(uids)].sort().join('_'); }
 function fcName(uid){ const u = (window.allActiveUsers||[]).find(x=>x.uid===uid); return u ? u.username : '?'; }
@@ -7370,7 +7412,8 @@ function startFamChatListener(){
   const q = query(collection(db,'chats'), where('teilnehmer','array-contains', window.myUid));
   fcChatsUnsub = onSnapshot(q, snap=>{
     const alt = window.__fcChats;
-    window.__fcChats = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    window.__fcChats = snap.docs.map(d=>({...d.data(), id:d.id}))
+      .filter(c=> Array.isArray(c.teilnehmer) && c.teilnehmer.length && c.teilnehmer.every(safeId) && c.id === fcId(c.teilnehmer));
     fcBadgeAktualisieren();
     // Hinweis bei neuer Nachricht, wenn der Chat nicht offen ist
     if(!fc.ersterLauf){
@@ -7395,6 +7438,7 @@ function fcBadgeAktualisieren(){
 }
 window.fcOeffnen = function(chatId){
   document.getElementById('fcOv').classList.add('show');
+  fcHistSoll(1);
   startFamChatListener();
   if(chatId){
     const c = window.__fcChats.find(x=>x.id===chatId);
@@ -7402,18 +7446,26 @@ window.fcOeffnen = function(chatId){
   } else { fc.ansicht = 'liste'; fcListeZeichnen(); }
 };
 window.fcSchliessen = function(){
+  if(fcHist > 0){ const n = fcHist; fcHist = 0; fcPopIgnorieren++; try{ history.go(-n); }catch(e){ fcPopIgnorieren--; } }
+  fcSchliessenIntern();
+};
+function fcSchliessenIntern(){
   fcAufnahmeAbbrechen();
   if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
   fc.id = null; fc.ansicht = 'liste';
   document.getElementById('fcOv').classList.remove('show');
-};
+}
 window.fcZurueck = function(){
   if(fc.ansicht === 'liste'){ fcSchliessen(); return; }
+  if(fcHist >= 2){ fcHist = 1; fcPopIgnorieren++; try{ history.back(); }catch(e){ fcPopIgnorieren--; } }
+  fcZurueckIntern();
+};
+function fcZurueckIntern(){
   fcAufnahmeAbbrechen();
   if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
   fc.id = null; fc.ansicht = 'liste'; fc.suche = '';
   fcListeZeichnen();
-};
+}
 function fcAvatar(uids){
   const g = fcGruppeVon(uids);
   if(g) return `<div class="fc-ava" style="background:${g.key==='mama'?'var(--a)':g.key==='papa'?'var(--b)':'#1F6B4A'}; font-size:20px;">${g.emoji}</div>`;
@@ -7438,7 +7490,7 @@ function fcListeZeichnen(){
   const gruppen = fcGruppen();
   const zeile = c=>{
     const z = c.zuletzt, neu = fcUngelesen(c);
-    const vor = z ? ((z.vonUid===window.myUid ? 'Du: ' : (c.teilnehmer.length>2 ? (z.vonName||'?')+': ' : '')) + fcVorschauText(z)) : (c._leer ? 'Noch keine Nachrichten' : '');
+    const vor = z ? ((z.vonUid===window.myUid ? 'Du: ' : (c.teilnehmer.length>2 ? chatAbsenderName(z.vonUid, z.vonName)+': ' : '')) + fcVorschauText(z)) : (c._leer ? 'Noch keine Nachrichten' : '');
     const g = fcGruppeVon(c.teilnehmer);
     const unter = g ? `<span style="font-weight:400; font-size:11.5px; color:var(--ink-soft);"> · ${escapeHtml(c.teilnehmer.filter(u=>u!==window.myUid).map(fcName).join(', '))}</span>` : '';
     return `<div class="fc-item" onclick='fcChatOeffnen(${JSON.stringify(c.teilnehmer)})'>${fcAvatar(c.teilnehmer)}
@@ -7461,7 +7513,7 @@ function fcListeZeichnen(){
   document.getElementById('fcInhalt').innerHTML = html;
 }
 window.fcNeuWahl = function(){
-  fc.ansicht = 'wahl';
+  fc.ansicht = 'wahl'; fcHistSoll(2);
   document.getElementById('fcTitel').innerHTML = 'Neuer Chat<small>Personen auswählen – einzeln oder als Gruppe</small>';
   const leute = (window.allActiveUsers||[]).filter(u=>u.uid!==window.myUid);
   document.getElementById('fcInhalt').innerHTML = `<div class="fc-liste"><div class="fc-wahl">
@@ -7478,6 +7530,7 @@ window.fcChatOeffnen = function(uids){
   if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
   fc.uids = [...new Set([window.myUid, ...uids])].sort();
   fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
+  fcHistSoll(2);
   const andere = fc.uids.filter(u=>u!==window.myUid);
   const ohnePush = andere.filter(u=>{ const x = (window.allActiveUsers||[]).find(y=>y.uid===u); return !x || !NTFY_KANAL_RE.test(x.ntfyKanal||''); }).map(fcName);
   const pushTxt = ohnePush.length ? ` · 🔕 ohne Push: ${ohnePush.join(', ')}` : ' · 🔔 alle bekommen Push';
@@ -7516,7 +7569,7 @@ function fcNachrichtenHoeren(){
   const id = fc.id;
   fcMsgUnsub = onSnapshot(query(collection(db,'chats',id,'nachrichten'), orderBy('zeit'), limit(1000)), snap=>{
     if(fc.id !== id) return;
-    fc.msgs = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    fc.msgs = snap.docs.map(d=>({...d.data(), id:d.id})).filter(m=> safeId(m.id) && safeId(m.vonUid));
     fcVerlaufZeichnen();
     fcGelesenMarkieren();
   }, err=>{ console.error('Chat-Nachrichten Fehler:', err); const v=document.getElementById('fcVerlauf'); if(v) v.innerHTML = '<div class="fc-hinweis">Fehler beim Laden: '+escapeHtml(err.message)+regelHinweis(err)+'</div>'; });
@@ -7549,9 +7602,9 @@ function fcVerlaufZeichnen(zielId){
     const folge = !such && !neuerTag && vorher && vorher.vonUid === m.vonUid;
     if(neuerTag) html += `<div class="cm-tag">${escapeHtml(chatTagText(tag))}</div>`;
     html += `<div class="cm ${ich?'ich':'andere'}${folge?' folge':''}${m.bild?' mitbild':''}" id="fcm-${m.id}" ${such?`onclick="fcZuNachricht('${m.id}')" style="cursor:pointer;"`:''}>
-      ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(ich ? (window.myName||'Du') : (m.vonName||'?'))}</div>` : ''}
-      ${m.bild ? `<img src="${m.bild}" alt="Bild" onclick="event.stopPropagation(); fcBildGross(this.src)">` : ''}
-      ${m.audio ? `<audio controls preload="metadata" src="${m.audio}"></audio>${m.audioDauer?`<div class="cm-zeit" style="text-align:left;">🎤 ${Math.floor(m.audioDauer/60)}:${String(Math.round(m.audioDauer%60)).padStart(2,'0')}</div>`:''}` : ''}
+      ${!folge ? `<div class="cm-name" style="color:${chatNameFarbe(m.vonUid, m.vonName)};">${escapeHtml(ich ? (window.myName||'Du') : chatAbsenderName(m.vonUid, m.vonName))}</div>` : ''}
+      ${safePhotoSrc(m.bild) ? `<img src="${safePhotoSrc(m.bild)}" alt="Bild" onclick="event.stopPropagation(); fcBildGross(this.src)">` : ''}
+      ${safeAudioSrc(m.audio) ? `<audio controls preload="metadata" src="${safeAudioSrc(m.audio)}"></audio>${Number(m.audioDauer)>0?`<div class="cm-zeit" style="text-align:left;">🎤 ${Math.floor(Number(m.audioDauer)/60)}:${String(Math.round(Number(m.audioDauer)%60)).padStart(2,'0')}</div>`:''}` : ''}
       ${m.text ? `<div class="cm-text">${fcMarkieren(m.text, such)}</div>` : ''}
       <div class="cm-zeit">${escapeHtml(zs.toLocaleTimeString('de-CH',{hour:'2-digit', minute:'2-digit'}))}${ich && !such ? `<span class="fc-del" onclick="event.stopPropagation(); fcLoeschen('${m.id}')" title="Nachricht löschen">🗑</span>` : ''}</div>
     </div>`;
@@ -7575,8 +7628,9 @@ window.fcZuNachricht = function(id){
   fcVerlaufZeichnen(id);
 };
 window.fcBildGross = function(src){
+  if(!safePhotoSrc(src)) return;
   const d = document.createElement('div'); d.className = 'fc-bildgross';
-  d.innerHTML = `<img src="${src}">`; d.onclick = ()=> d.remove(); document.body.appendChild(d);
+  const im = document.createElement('img'); im.src = src; d.appendChild(im); d.onclick = ()=> d.remove(); document.body.appendChild(d);
 };
 function fcSendKnopf(){
   const b = document.getElementById('fcSendBtn'); if(!b || fc.rec) return;
@@ -7656,7 +7710,7 @@ async function fcAufnahmeStart(){
     fcEingabeNormal();
     if(!r || !r.senden || !teile.length) return;
     const dauer = Math.round((Date.now() - r.start)/1000);
-    const blob = new Blob(teile, {type: r.typ});
+    const blob = new Blob(teile, {type: String(r.typ||'audio/webm').replace(/\s+/g,'')});
     if(blob.size > 700000){ alert('Die Sprachnachricht ist zu lang. Bitte kürzer aufnehmen.'); return; }
     const fr = new FileReader(); fr.onload = ()=> fcSenden({audio: fr.result, audioDauer: dauer}); fr.readAsDataURL(blob);
   };
@@ -7734,6 +7788,7 @@ window.fcLoeschen = async function(msgId){
 document.addEventListener('click', e=>{ const m = document.getElementById('fcMenue'); if(m && m.classList.contains('show') && !e.target.closest('.fc-mehr')) m.classList.remove('show'); });
 
 window.handleLogout = async function(){
+  try{ localStorage.removeItem('chaos_angemeldet'); }catch(e){}
   await signOut(auth);
 };
 
@@ -8229,6 +8284,7 @@ if(new URLSearchParams(window.location.search).get('action') === 'register'){
 // ===== Zentrale Weiche: reagiert automatisch auf Login/Logout =====
 onAuthStateChanged(auth, async (user) => {
   if(!user){
+    try{ localStorage.removeItem('chaos_angemeldet'); }catch(e){}
     if(pendingUnsub){ pendingUnsub(); pendingUnsub=null; }
     showScreen('authScreen');
     return;
@@ -8255,6 +8311,7 @@ onAuthStateChanged(auth, async (user) => {
   const adminLoggedInEl = document.getElementById('adminLoggedInAs');
   if(adminLoggedInEl) adminLoggedInEl.textContent = '· ' + (data.username || '?');
 
+  try{ if(data.status === 'active') localStorage.setItem('chaos_angemeldet','1'); else localStorage.removeItem('chaos_angemeldet'); }catch(e){}
   if(data.status === 'pending'){
     showScreen('pendingScreen');
     return;
