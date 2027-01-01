@@ -1,7 +1,11 @@
 rules_version = '2';
 
 // ChaosKalender – Firestore-Sicherheitsregeln
-// REGEL-VERSION: rules-v15-2027-01-01
+// REGEL-VERSION: rules-v16-2027-01-01
+//
+// Neu in v16: einstellungen/push – die Adresse des eigenen Push-Weiterleiters
+// (Google Apps Script). Lesen: alle freigeschalteten Personen. Ändern: nur
+// der Admin, und nur eine echte Apps-Script-Adresse (oder leer).
 //
 // Neu in v15 (Sicherheits-Härtung Familien-Chat):
 //  * Ein Chat kann nur unter der ID angelegt werden, die genau aus seinen
@@ -331,6 +335,16 @@ service cloud.firestore {
                       && request.resource.data.get('audioDauer', 0) is number;
         allow delete: if (imChat() && resource.data.vonUid == request.auth.uid) || isAdmin();
       }
+    }
+
+    // --- einstellungen: gemeinsame Einstellungen (nur Admin ändert) -----
+    match /einstellungen/{id} {
+      allow read: if isActive();
+      allow write: if isAdmin() && id == 'push'
+                   && request.resource.data.keys().hasOnly(['relayUrl', 'geaendertAm'])
+                   && request.resource.data.relayUrl is string
+                   && request.resource.data.relayUrl.matches('(https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]{20,200}/exec)?')
+                   && okStr(request.resource.data.get('geaendertAm', ''), 40);
     }
 
     // --- alles andere: komplett gesperrt -------------------------------

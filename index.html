@@ -3739,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v106 · 01.01.2027';
+const APP_VERSION = 'v108 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3760,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=106').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=108').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3837,7 +3837,7 @@ function detectTextScaling(){
 // an firestore.rules hochgezählt (siehe passender Kommentar ganz oben in
 // der Regel-Datei). So lässt sich im Protokoll auf einen Blick prüfen,
 // ob die tatsächlich veröffentlichten Regeln zum App-Stand passen.
-const EXPECTED_RULES_VERSION = 'rules-v15-2027-01-01';
+const EXPECTED_RULES_VERSION = 'rules-v16-2027-01-01';
 
 /* Schutz vor Protokoll-Flut (Kosten/Kontingent): automatische Diagnose-Meldungen
    (Scroll-/Höhen-Messungen, Ansichtswechsel) werden nur im Debug-Modus geschrieben
@@ -3914,7 +3914,7 @@ async function writeLoginLog(user, userData){
     // Admin zur Übersicht/Aufräumen alles sehen kann.
     startAdminRequestListener();
   }
-  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); setTimeout(()=>startFamChatListener(), 800); }
+  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); setTimeout(()=>startFamChatListener(), 800); ladePushEinstellung(); }
 }
 
 /* Sucht die/den jeweils andere/n Elternteil (role=='janine' oder 'andi',
@@ -6940,15 +6940,10 @@ window.uebergabenFuer = uebergabenFuer;
 function erinnLsGet(){ try{ return JSON.parse(localStorage.getItem('chaos_erinn_v1')||'{}'); }catch(e){ return {}; } }
 function erinnLsSet(o){ try{ localStorage.setItem('chaos_erinn_v1', JSON.stringify(o)); }catch(e){} }
 async function ntfyPlanen(kanal, seqId, atSek, titel, text){
-  const res = await fetch(NTFY_SERVER + '/', {
-    method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'},
-    body: JSON.stringify({topic:kanal, sequence_id:seqId, delay:String(atSek), title:titel, message:text, tags:['alarm_clock'], priority:4, click: appLink('')})
-  });
-  if(!res.ok) throw new Error('ntfy ' + res.status);
+  await relaySenden({aktion:'planen', topic:kanal, sequence_id:seqId, delay:String(atSek), title:titel, message:text, click: appLink('')});
 }
 async function ntfyPlanLoeschen(kanal, seqId){
-  const res = await fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/' + encodeURIComponent(seqId), {method:'DELETE'});
-  if(!res.ok && res.status !== 404) throw new Error('ntfy ' + res.status);
+  await relaySenden({aktion:'loeschen', topic:kanal, sequence_id:seqId});
 }
 let erinnTimer = null, erinnLaeuft = false, erinnSofort = false;
 function planeUebergabeErinnerungenBald(sofort){
@@ -7143,6 +7138,31 @@ window.adminNamenswunsch = async function(uid, uebernehmen){
    Browser die Mitteilung direkt an ntfy.sh – kein eigener Server, keine
    Kreditkarte. Fehler beim Versand stören die eigentliche Aktion nie. */
 const NTFY_SERVER = 'https://ntfy.sh';
+/* Seit Mitte Dezember 2026 nimmt ntfy.sh keine Nachrichten mehr direkt von Webseiten an.
+   Deshalb geht jede Push-Nachricht über den eigenen Push-Weiterleiter (Google Apps Script,
+   Adresse stellt der Admin unter ⚙️ ein, gespeichert in einstellungen/push). */
+const RELAY_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/;
+let pushRelayUrl = '';
+try{ const g = localStorage.getItem('chaos_push_relay') || ''; if(RELAY_RE.test(g)) pushRelayUrl = g; }catch(e){}
+async function ladePushEinstellung(){
+  try{
+    const snap = await getDoc(doc(db,'einstellungen','push'));
+    const url = snap.exists() ? String(snap.data().relayUrl||'') : '';
+    pushRelayUrl = RELAY_RE.test(url) ? url : '';
+    try{ localStorage.setItem('chaos_push_relay', pushRelayUrl); }catch(e){}
+  } catch(e){ console.warn('Push-Einstellung nicht lesbar:', e.message); }
+}
+window.ladePushEinstellung = ladePushEinstellung;
+async function relaySenden(daten){
+  if(!pushRelayUrl) throw new Error('kein Push-Weiterleiter eingerichtet');
+  const idToken = await auth.currentUser.getIdToken();
+  // text/plain = "einfache" Anfrage, keine Vorab-Prüfung nötig; Google leitet die Antwort passend weiter.
+  const res = await fetch(pushRelayUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({...daten, idToken}), redirect:'follow'});
+  let j = null; try{ j = await res.json(); }catch(e){}
+  if(!j) throw new Error('Weiterleiter antwortet nicht (' + res.status + ')');
+  if(!j.ok) throw new Error(j.fehler || j.info || ('ntfy ' + (j.status||'?')));
+  return j;
+}
 function appLink(hash){ return location.origin + location.pathname + (hash ? '#'+hash : ''); }
 const NTFY_KANAL_RE = /^[A-Za-z0-9_-]{16,64}$/;
 function neuerNtfyKanal(){
@@ -7166,43 +7186,61 @@ async function ntfyAngekommen(kanal, nachricht, seitMs){
 async function ntfySenden(kanal, titel, text, hash){
   if(!NTFY_KANAL_RE.test(kanal||'')) return false;
   const nachricht = String(text||'').slice(0,1000) || ' ';
-  const params = new URLSearchParams({title: String(titel||'ChaosKalender').slice(0,120), tags: 'date', priority: '4', click: appLink(hash)});
+  if(!pushRelayUrl){ if(window.logEvent) window.logEvent('push_kein_weiterleiter', {}); return false; }
   const start = Date.now();
-  const senden = () => fetch(NTFY_SERVER + '/' + encodeURIComponent(kanal) + '?' + params.toString(), {method: 'POST', body: nachricht});
-  let weg = 'post';
   try{
-    let res;
-    try{ res = await senden(); }
-    catch(e1){ await new Promise(r=>setTimeout(r, 1500)); res = await senden(); }
-    if(!res.ok){
-      let info = ''; try{ info = (await res.text()).slice(0,160); }catch(_){}
-      throw new Error('ntfy ' + res.status + (info ? ' ' + info : ''));
-    }
+    try{ await relaySenden({aktion:'senden', topic:kanal, title:String(titel||'ChaosKalender').slice(0,120), message:nachricht, click: appLink(hash)}); }
+    catch(e1){ if(/angemeldet|freigeschaltet|Kanal|zu viele/.test(e1.message)) throw e1; await new Promise(r=>setTimeout(r, 1500)); await relaySenden({aktion:'senden', topic:kanal, title:String(titel||'ChaosKalender').slice(0,120), message:nachricht, click: appLink(hash)}); }
   } catch(e2){
-    // Ersatzweg: Veröffentlichen per Bild-Aufruf (GET …/publish)
-    weg = 'get';
-    const q = new URLSearchParams(params); q.set('message', nachricht.slice(0,900));
-    await new Promise(r=>{ const img = new Image(); img.referrerPolicy = 'no-referrer'; img.onload = img.onerror = ()=> r(); setTimeout(r, 4000); img.src = NTFY_SERVER + '/' + encodeURIComponent(kanal) + '/publish?' + q.toString(); });
-    if(window.logEvent) window.logEvent('push_get_ersatz', {fehler: String(e2.message||e2).slice(0,160)});
+    if(window.logEvent) window.logEvent('push_fehlgeschlagen', {weg:'weiterleiter', fehler: String(e2.message||e2).slice(0,160)});
+    return false;
   }
-  // Zustellkontrolle: ist die Nachricht bei ntfy.sh angekommen?
+  // Zustellkontrolle: ist die Nachricht bei ntfy.sh angekommen? (Lesen geht weiterhin direkt)
   await new Promise(r=>setTimeout(r, 1200));
-  const da = await ntfyAngekommen(kanal, nachricht.slice(0, weg==='get' ? 900 : 1000), start);
+  const da = await ntfyAngekommen(kanal, nachricht, start);
   if(da === false){
-    if(window.logEvent) window.logEvent('push_nicht_angekommen', {weg});
+    if(window.logEvent) window.logEvent('push_nicht_angekommen', {weg:'weiterleiter'});
     return false;
   }
   return true;
 }
+function relayAdminHtml(){
+  if(!isAdminUser) return '';
+  return `<div class="konto-info" style="margin-bottom:10px; border:1px dashed #C9C2B3; border-radius:8px; padding:8px 10px;">
+    <b>Admin: Push-Weiterleiter</b> (Google Apps Script)<br>
+    ${pushRelayUrl ? '✅ eingerichtet' : '⚠️ noch nicht eingerichtet – ohne ihn kommen keine Push-Nachrichten an.'}
+    <input type="url" id="relayUrlInput" value="${escapeHtml(pushRelayUrl)}" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%; box-sizing:border-box; margin:6px 0; padding:7px; font-size:12.5px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="cr-save" onclick="relaySpeichern()">Adresse speichern</button><button class="cr-save" onclick="relayPruefen()">Weiterleiter prüfen</button></div>
+    <div id="relayMeldung"></div></div>`;
+}
+window.relaySpeichern = async function(){
+  const url = ((document.getElementById('relayUrlInput')||{}).value||'').trim();
+  if(url && !RELAY_RE.test(url)){ kontoMeldung('relayMeldung', false, 'Das ist keine gültige Apps-Script-Adresse. Sie muss so aussehen: https://script.google.com/macros/s/…/exec'); return; }
+  try{
+    await setDoc(doc(db,'einstellungen','push'), {relayUrl: url, geaendertAm: new Date().toISOString()});
+    pushRelayUrl = url; try{ localStorage.setItem('chaos_push_relay', url); }catch(e){}
+    if(window.logEvent) window.logEvent('push_weiterleiter_gesetzt', {gesetzt: !!url});
+    kontoMeldung('relayMeldung', true, url ? 'Gespeichert. Alle Geräte nutzen ihn ab dem nächsten Öffnen.' : 'Entfernt.');
+  } catch(e){ kontoMeldung('relayMeldung', false, 'Fehler: ' + e.message + regelHinweis(e)); }
+};
+window.relayPruefen = async function(){
+  const url = ((document.getElementById('relayUrlInput')||{}).value||'').trim() || pushRelayUrl;
+  if(!RELAY_RE.test(url)){ kontoMeldung('relayMeldung', false, 'Zuerst eine gültige Adresse eintragen.'); return; }
+  try{
+    const r = await fetch(url, {redirect:'follow'}); const j = await r.json();
+    kontoMeldung('relayMeldung', !!j.ok, j.ok ? 'Weiterleiter antwortet: ' + escapeHtml(j.info||'ok') : 'Antwort: ' + escapeHtml(JSON.stringify(j)));
+  } catch(e){ kontoMeldung('relayMeldung', false, 'Keine Antwort: ' + escapeHtml(e.message) + ' – ist bei „Zugriff“ wirklich „Jeder“ eingestellt?'); }
+};
 async function aktualisiereNtfyBereich(kanal){
   const box = document.getElementById('ntfyBereich');
   if(!box) return;
+  const adminTeil = relayAdminHtml();
   if(!kanal){
-    box.innerHTML = `🔔 Push ist für dich <b>aus</b>.
+    box.innerHTML = adminTeil + `🔔 Push ist für dich <b>aus</b>.
       <div style="margin-top:8px;"><button class="cr-save" onclick="ntfyEinrichten()">Push einrichten</button></div>`;
     return;
   }
-  box.innerHTML = `✅ Push ist <b>eingerichtet</b>. Dein Kanal für die ntfy-App:
+  box.innerHTML = adminTeil + `✅ Push ist <b>eingerichtet</b>. Dein Kanal für die ntfy-App:
     <div class="ntfy-kanal" id="ntfyKanalText">${escapeHtml(kanal)}</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button class="cr-save" onclick="ntfyKopieren()">Kanal kopieren</button>
@@ -7235,12 +7273,14 @@ window.ntfyTest = async function(){
   const zeile = (ok, t) => `<div class="${ok?'konto-ok':'konto-fehler'}" style="margin-top:4px;">${t}</div>`;
   if(box) box.innerHTML = '<div class="konto-info">Teste …</div>';
   let html = '';
-  // 1. Ist ntfy.sh von hier erreichbar?
+  // 1. Ist der Push-Weiterleiter eingerichtet und erreichbar?
   const t0 = Date.now();
-  try{
-    const r = await fetch(NTFY_SERVER + '/v1/health', {cache:'no-store'});
-    html += zeile(r.ok, `1. Verbindung zu ntfy.sh: ${r.ok ? 'ok' : 'Antwort ' + r.status} (${Date.now()-t0} ms)`);
-  } catch(e){ html += zeile(false, `1. Verbindung zu ntfy.sh: <b>nicht erreichbar</b> (${escapeHtml(e.message)}). Vermutlich blockiert dieses Netz ntfy.sh – mit mobilen Daten statt WLAN probieren.`); }
+  if(!pushRelayUrl) await ladePushEinstellung();
+  if(!pushRelayUrl){ html += zeile(false, '1. Push-Weiterleiter: <b>noch nicht eingerichtet</b> – das muss der Admin unter ⚙️ machen.'); }
+  else try{
+    const r = await fetch(pushRelayUrl, {redirect:'follow', cache:'no-store'}); const j = await r.json();
+    html += zeile(!!j.ok, `1. Push-Weiterleiter: ${j.ok ? 'ok' : 'Fehler'} (${Date.now()-t0} ms)`);
+  } catch(e){ html += zeile(false, `1. Push-Weiterleiter: <b>nicht erreichbar</b> (${escapeHtml(e.message)}).`); }
   // 2. Testnachricht an den eigenen Kanal
   try{
     const ok = await ntfySenden(kanal, 'Test von ChaosKalender', 'Push-Nachrichten funktionieren. 🎉 ' + new Date().toLocaleTimeString('de-CH'), '');
@@ -7364,19 +7404,60 @@ function pruefeDeepLink(){
 window.__fcChats = [];
 let fcChatsUnsub = null, fcMsgUnsub = null;
 let fc = {ansicht:'liste', id:null, uids:[], msgs:[], suche:'', bild:null, rec:null, ersterLauf:true};
-/* Zurück-Taste (Android/Browser): Der Chat legt eigene Einträge in den Browser-Verlauf.
-   Stufe 1 = Chat-Liste offen, Stufe 2 = ein einzelner Chat (oder "Neuer Chat") offen.
-   Zurück schliesst so zuerst den Chat, dann die Liste, und erst danach verlässt man den Kalender. */
-let fcHist = 0, fcPopIgnorieren = 0;
-function fcHistSoll(n){ try{ while(fcHist < n){ fcHist++; history.pushState({ckChat: fcHist}, ''); } }catch(e){} }
+/* ---- Zurück-Taste (Android/Browser) für ALLE Fenster ----
+   Jedes Fenster (class="overlay" mit "show", dazu der Chat) bekommt beim Öffnen einen
+   eigenen Eintrag im Browser-Verlauf. "Zurück" schliesst so immer zuerst das oberste
+   Fenster; erst wenn keines mehr offen ist, verlässt man den Kalender.
+   Im Chat gibt es zwei Stufen: Chat-Liste ("fcOv") und ein offener Chat ("fc2"). */
+const ckStapel = []; let ckIgnor = 0, ckNachholen = 0; const ckPopZu = new Set();
+function ckPush(key){
+  ckStapel.push(key);
+  if(ckIgnor > 0){ ckNachholen++; return; }   // läuft gerade ein Zurück -> Eintrag danach nachholen
+  try{ history.pushState({ck: ckStapel.length}, ''); }catch(e){}
+}
+function ckEntfernen(keys){   // Fenster wurde per Knopf geschlossen -> eigene Verlaufseinträge zurücknehmen
+  let k = 0;
+  keys.forEach(key=>{ const i = ckStapel.lastIndexOf(key); if(i >= 0){ ckStapel.splice(i,1); k++; } });
+  const d = Math.min(k, ckNachholen); ckNachholen -= d; k -= d;   // noch nicht eingetragene zuerst
+  if(k){ ckIgnor++; try{ history.go(-k); }catch(e){ ckIgnor--; } }
+}
+function ckSchliessenDurchZurueck(key){
+  if(key === 'fc2'){ if(fc.ansicht !== 'liste') fcZurueckIntern(); return; }
+  const el = document.getElementById(key);
+  if(!el || !el.classList.contains('show')) return;
+  ckPopZu.add(key);
+  const spezial = {fcOv: ()=>fcSchliessenIntern(), wochenueberblickOverlay: ()=>window.wuebSchliessen && wuebSchliessen(),
+                   serieOverlay: ()=>window.serieEditorZu && serieEditorZu(), overlay: ()=>window.closeModal && closeModal()}[key];
+  try{ if(spezial) spezial(); }catch(e){ console.warn(e); }
+  if(el.classList.contains('show')) el.classList.remove('show');
+}
 window.addEventListener('popstate', e=>{
-  const stufe = (e.state && e.state.ckChat) || 0;
-  if(fcPopIgnorieren > 0){ fcPopIgnorieren--; return; }   // vom Chat selbst ausgelöst
-  const war = fcHist; fcHist = stufe;
-  if(!fcOffen() || stufe >= war) return;
-  if(stufe === 0) fcSchliessenIntern();
-  else if(fc.ansicht !== 'liste') fcZurueckIntern();
+  if(ckIgnor > 0){                          // vom Kalender selbst ausgelöst
+    ckIgnor--;
+    if(ckIgnor === 0 && ckNachholen > 0){
+      const basis = ckStapel.length - ckNachholen;
+      for(let i = 1; i <= ckNachholen; i++){ try{ history.pushState({ck: basis + i}, ''); }catch(e){} }
+      ckNachholen = 0;
+    }
+    return;
+  }
+  const ziel = (e.state && e.state.ck) || 0;
+  while(ckStapel.length > ziel) ckSchliessenDurchZurueck(ckStapel.pop());
 });
+function ckFensterBeobachten(){
+  document.querySelectorAll('.overlay[id], #fcOv').forEach(el=>{
+    if(el.__ckBeobachtet) return; el.__ckBeobachtet = true;
+    new MutationObserver(()=>{
+      const id = el.id, offen = el.classList.contains('show'), drin = ckStapel.includes(id);
+      if(offen && !drin) ckPush(id);
+      else if(!offen){
+        if(ckPopZu.has(id)){ ckPopZu.delete(id); return; }
+        if(drin) ckEntfernen(id === 'fcOv' ? ['fc2','fcOv'] : [id]);
+      }
+    }).observe(el, {attributes:true, attributeFilter:['class']});
+  });
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ckFensterBeobachten); else ckFensterBeobachten();
 const FC_MAX_AUDIO_S = 120;
 function fcId(uids){ return [...new Set(uids)].sort().join('_'); }
 function fcName(uid){ const u = (window.allActiveUsers||[]).find(x=>x.uid===uid); return u ? u.username : '?'; }
@@ -7437,8 +7518,8 @@ function fcBadgeAktualisieren(){
   if(b){ b.style.display = n ? 'flex' : 'none'; b.textContent = n; }
 }
 window.fcOeffnen = function(chatId){
+  if(!ckStapel.includes('fcOv')) ckPush('fcOv');
   document.getElementById('fcOv').classList.add('show');
-  fcHistSoll(1);
   startFamChatListener();
   if(chatId){
     const c = window.__fcChats.find(x=>x.id===chatId);
@@ -7446,8 +7527,7 @@ window.fcOeffnen = function(chatId){
   } else { fc.ansicht = 'liste'; fcListeZeichnen(); }
 };
 window.fcSchliessen = function(){
-  if(fcHist > 0){ const n = fcHist; fcHist = 0; fcPopIgnorieren++; try{ history.go(-n); }catch(e){ fcPopIgnorieren--; } }
-  fcSchliessenIntern();
+  fcSchliessenIntern();   // der Fenster-Stapel nimmt die Verlaufseinträge selbst zurück
 };
 function fcSchliessenIntern(){
   fcAufnahmeAbbrechen();
@@ -7457,7 +7537,7 @@ function fcSchliessenIntern(){
 }
 window.fcZurueck = function(){
   if(fc.ansicht === 'liste'){ fcSchliessen(); return; }
-  if(fcHist >= 2){ fcHist = 1; fcPopIgnorieren++; try{ history.back(); }catch(e){ fcPopIgnorieren--; } }
+  if(ckStapel.includes('fc2')) ckEntfernen(['fc2']);
   fcZurueckIntern();
 };
 function fcZurueckIntern(){
@@ -7513,7 +7593,7 @@ function fcListeZeichnen(){
   document.getElementById('fcInhalt').innerHTML = html;
 }
 window.fcNeuWahl = function(){
-  fc.ansicht = 'wahl'; fcHistSoll(2);
+  fc.ansicht = 'wahl'; if(!ckStapel.includes('fc2')) ckPush('fc2');
   document.getElementById('fcTitel').innerHTML = 'Neuer Chat<small>Personen auswählen – einzeln oder als Gruppe</small>';
   const leute = (window.allActiveUsers||[]).filter(u=>u.uid!==window.myUid);
   document.getElementById('fcInhalt').innerHTML = `<div class="fc-liste"><div class="fc-wahl">
@@ -7530,7 +7610,7 @@ window.fcChatOeffnen = function(uids){
   if(fcMsgUnsub){ fcMsgUnsub(); fcMsgUnsub = null; }
   fc.uids = [...new Set([window.myUid, ...uids])].sort();
   fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
-  fcHistSoll(2);
+  if(!ckStapel.includes('fc2')) ckPush('fc2');
   const andere = fc.uids.filter(u=>u!==window.myUid);
   const ohnePush = andere.filter(u=>{ const x = (window.allActiveUsers||[]).find(y=>y.uid===u); return !x || !NTFY_KANAL_RE.test(x.ntfyKanal||''); }).map(fcName);
   const pushTxt = ohnePush.length ? ` · 🔕 ohne Push: ${ohnePush.join(', ')}` : ' · 🔔 alle bekommen Push';
