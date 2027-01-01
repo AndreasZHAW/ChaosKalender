@@ -1,7 +1,13 @@
 rules_version = '2';
 
 // ChaosKalender – Firestore-Sicherheitsregeln
-// REGEL-VERSION: rules-v16-2027-01-01
+// REGEL-VERSION: rules-v17-2027-01-01
+//
+// Neu in v17: push_abos/{uid} – die Geräte einer Person, die Mitteilungen
+// bekommen (Adresse beim Push-Dienst + öffentliche Geräte-Schlüssel).
+// Lesen: alle freigeschalteten Personen (nötig, um eine Mitteilung für das
+// Gerät zu verschlüsseln). Schreiben: nur die Person selbst, höchstens
+// 6 Geräte.
 //
 // Neu in v16: einstellungen/push – die Adresse des eigenen Push-Weiterleiters
 // (Google Apps Script). Lesen: alle freigeschalteten Personen. Ändern: nur
@@ -335,6 +341,17 @@ service cloud.firestore {
                       && request.resource.data.get('audioDauer', 0) is number;
         allow delete: if (imChat() && resource.data.vonUid == request.auth.uid) || isAdmin();
       }
+    }
+
+    // --- push_abos: Geräte für Mitteilungen (nur selbst schreiben) ------
+    match /push_abos/{uid} {
+      allow read: if isActive();
+      allow create, update: if isActive() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['abos', 'geaendertAm'])
+                            && request.resource.data.abos is list
+                            && request.resource.data.abos.size() <= 6
+                            && okStr(request.resource.data.get('geaendertAm', ''), 40);
+      allow delete: if (isActive() && request.auth.uid == uid) || isAdmin();
     }
 
     // --- einstellungen: gemeinsame Einstellungen (nur Admin ändert) -----

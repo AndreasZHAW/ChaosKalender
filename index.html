@@ -1202,7 +1202,7 @@ const HAPTIK_EREIGNIS = {
   anfrage_erstellt:'aktion', anfrage_gegenvorschlag:'aktion', anfrage_abgelehnt:'aktion', anfrage_zurueckgezogen:'aktion',
   chat_nachricht_gesendet:'aktion', chat_nachricht_bestaetigt:'aktion', loeschanfrage_gestellt:'aktion',
   serie_einzeln_geaendert:'aktion', serie_einzeln_abgesagt:'aktion', serie_beendet:'aktion',
-  erinnerung_eingestellt:'aktion', ntfy_eingerichtet:'aktion'
+  erinnerung_eingestellt:'aktion', ntfy_eingerichtet:'aktion', push_eingeschaltet:'aktion'
 };
 function haptikFuerEreignis(typ){ const art = HAPTIK_EREIGNIS[typ]; if(art) haptik(art); }
 // Stufe 3: jedes Antippen eines Knopfs, Schalters oder Eintrags
@@ -3739,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v108 · 01.01.2027';
+const APP_VERSION = 'v109 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3760,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=108').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=109').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -3837,7 +3837,7 @@ function detectTextScaling(){
 // an firestore.rules hochgezählt (siehe passender Kommentar ganz oben in
 // der Regel-Datei). So lässt sich im Protokoll auf einen Blick prüfen,
 // ob die tatsächlich veröffentlichten Regeln zum App-Stand passen.
-const EXPECTED_RULES_VERSION = 'rules-v16-2027-01-01';
+const EXPECTED_RULES_VERSION = 'rules-v17-2027-01-01';
 
 /* Schutz vor Protokoll-Flut (Kosten/Kontingent): automatische Diagnose-Meldungen
    (Scroll-/Höhen-Messungen, Ansichtswechsel) werden nur im Debug-Modus geschrieben
@@ -3914,7 +3914,7 @@ async function writeLoginLog(user, userData){
     // Admin zur Übersicht/Aufräumen alles sehen kann.
     startAdminRequestListener();
   }
-  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); setTimeout(()=>startFamChatListener(), 800); ladePushEinstellung(); }
+  if(userData.status === 'active') { setTimeout(()=>pruefeWiederherstellung(), 1500); startEventOverrideListener(); startCustomEventsListener(); startCustodyRulesListener(); startCustodyExceptionsListener(); startAllActiveUsersListener(); autoCleanupVergangeneTermine(); setTimeout(()=>startFamChatListener(), 800); ladePushEinstellung().then(()=>pushStart()); }
 }
 
 /* Sucht die/den jeweils andere/n Elternteil (role=='janine' oder 'andi',
@@ -6843,22 +6843,25 @@ async function renderKonto(zielId){
       <div id="kontoNameMeldung"></div>
     </div>
     <div class="konto-abschnitt">
-      <h4>📲 Push-Nachrichten <span style="font-weight:400; color:var(--ink-soft);">(freiwillig)</span></h4>
-      <div class="konto-info erklaer">Mit der kostenlosen App <b>ntfy</b> bekommst du eine Mitteilung aufs Handy, wenn du etwas tun musst: neue Terminanfragen an dich, Nachfragen/Antworten im Termin-Chat und Betreuungs-Änderungsanfragen – mit den wichtigsten Details. Ohne ntfy funktioniert der Kalender genau gleich, du siehst alles unter 📥.</div>
+      <h4>📲 Mitteilungen aufs Handy</h4>
+      <div class="konto-info erklaer">Der ChaosKalender meldet sich auf deinem Handy, wenn du etwas tun musst oder eine Chat-Nachricht kommt – mit den wichtigsten Details. Einschalten musst du es <b>auf jedem Gerät einmal selbst</b>. Die ntfy-App brauchst du nicht mehr.</div>
       <div id="ntfyBereich" class="push-status">Lade …</div>
       <div id="pushMeldung"></div>
       <details class="push-anleitung">
-        <summary>So bekommst du Push-Nachrichten</summary>
-        <div><ol>
-          <li>Die Gratis-App <b>„ntfy“</b> installieren (iPhone: App Store, Android: Google Play). Kein Konto nötig.</li>
-          <li>Hier auf <b>„Push einrichten“</b> tippen und dann auf <b>„Kanal kopieren“</b>.</li>
-          <li>In der ntfy-App auf <b>„+“</b> tippen, den kopierten Kanalnamen einfügen (Server „ntfy.sh“ so lassen) und <b>„Abonnieren“</b> wählen.</li>
-          <li>Wenn ntfy fragt: Mitteilungen <b>erlauben</b>.</li>
-          <li>Zurück in ChaosKalender auf <b>„Test-Push an mich“</b> tippen – die Mitteilung sollte gleich erscheinen.</li>
+        <summary>So schaltest du Mitteilungen ein</summary>
+        <div><b>Android (Chrome):</b><ol>
+          <li>Tipp: zuerst im Chrome-Menü <b>⋮ → „App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b> wählen und den ChaosKalender von dort öffnen.</li>
+          <li>Hier auf <b>„Mitteilungen einschalten“</b> tippen und bei der Frage <b>„Zulassen“</b> wählen.</li>
+          <li><b>„Test an meine Geräte“</b> antippen – die Mitteilung sollte gleich erscheinen.</li>
         </ol></div>
-        <div>Tippen auf eine Mitteilung öffnet direkt den Termin bzw. die Änderungsanfragen in ChaosKalender. Mehrere Handys? Einfach auf jedem Handy denselben Kanal in ntfy abonnieren.</div>
-        <div><b>Gut zu wissen:</b> Der Kanalname ist wie ein Passwort – nicht weitergeben. Die Mitteilungen laufen über den Dienst ntfy.sh. Zum Beenden hier „Push ausschalten“ und den Kanal in der ntfy-App löschen.</div>
-        <div><b>Kommt nichts an?</b> In den Handy-Einstellungen prüfen, ob Mitteilungen für ntfy erlaubt sind und „Nicht stören“/Fokus aus ist. Auf Android ggf. die Akku-Optimierung für ntfy ausschalten.</div>
+        <div><b>iPhone / iPad</b> (ab iOS 16.4):<ol>
+          <li>Den Kalender in <b>Safari</b> öffnen, unten auf den <b>Teilen-Knopf</b> (Quadrat mit Pfeil) tippen → <b>„Zum Home-Bildschirm“</b> → „Hinzufügen“.</li>
+          <li>Den ChaosKalender <b>vom Home-Bildschirm</b> öffnen (nicht aus Safari) und anmelden.</li>
+          <li>Hier auf <b>„Mitteilungen einschalten“</b> tippen → <b>„Erlauben“</b>, dann testen.</li>
+        </ol></div>
+        <div>Tippen auf eine Mitteilung öffnet direkt den Termin, die Anfrage oder den Chat. Mehrere Geräte? Einfach auf jedem Gerät einschalten.</div>
+        <div><b>Kommt nichts an?</b> In den Handy-Einstellungen prüfen, ob Mitteilungen für Chrome bzw. den ChaosKalender erlaubt sind und „Nicht stören“/Fokus aus ist. Auf Android ggf. die Akku-Optimierung für Chrome ausschalten.</div>
+        <div><b>Gut zu wissen:</b> Die Mitteilungen werden im Kalender verschlüsselt; nur dein Gerät kann sie lesen.</div>
       </details>
     </div>
     ${['janine','andi'].includes(u.role) ? `<div class="konto-abschnitt">
@@ -6890,7 +6893,7 @@ async function renderKonto(zielId){
       <button class="cr-save" onclick="kontoPasswortAendern()">Passwort ändern</button>
       <div id="kontoPwMeldung"></div>
     </div>`;
-  aktualisiereNtfyBereich(u.ntfyKanal || '');
+  aktualisiereNtfyBereich();
 }
 window.renderKonto = renderKonto;
 window.erinnerungSpeichern = async function(){
@@ -6903,7 +6906,7 @@ window.erinnerungSpeichern = async function(){
     await updateDoc(doc(db,'users',auth.currentUser.uid), {erinnerungStunden: stunden});
     ich.erinnerungStunden = stunden;
     kontoMeldung('erinnMeldung', true, an
-      ? (ich.ntfyKanal ? `Gespeichert: Erinnerung ${stunden===0.5?'30 Minuten':stunden+' Stunden'} vor jeder Übernahme.` : 'Gespeichert – aber Push ist noch nicht eingerichtet (siehe oben), sonst kommt nichts an.')
+      ? (hatPush(window.myUid) ? `Gespeichert: Erinnerung ${stunden===0.5?'30 Minuten':stunden+' Stunden'} vor jeder Übernahme.` : 'Gespeichert – aber Mitteilungen sind auf keinem deiner Geräte eingeschaltet (siehe oben), sonst kommt nichts an.')
       : 'Erinnerung ausgeschaltet.');
     if(window.logEvent) window.logEvent('erinnerung_eingestellt', {stunden});
     planeUebergabeErinnerungenBald(true);
@@ -6963,12 +6966,13 @@ async function planeUebergabeErinnerungen(){
   erinnSofort = false;
   try{ localStorage.setItem('chaos_erinn_letzter', String(Date.now())); }catch(e){}
   let anfragenRest = 12;
-  const nutzer = (window.allActiveUsers||[]).filter(u=> ['janine','andi'].includes(u.role) && NTFY_KANAL_RE.test(u.ntfyKanal||''));
+  if(!pushRelayUrl) return;
+  const nutzer = (window.allActiveUsers||[]).filter(u=> ['janine','andi'].includes(u.role) && hatPush(u.uid));
   if(!nutzer.length) return;
   erinnLaeuft = true;
   const cache = erinnLsGet();
   const jetzt = Date.now();
-  const grenze = jetzt + 71*3600000; // ntfy plant höchstens 3 Tage voraus
+  const grenze = jetzt + 71*3600000; // 3 Tage im Voraus planen
   try{
     for(const u of nutzer){
       const wer = u.role === 'janine' ? 'a' : 'b';
@@ -6990,20 +6994,21 @@ async function planeUebergabeErinnerungen(){
         });
       }
       // Alle Plätze im Fenster abgleichen (auch gelöschte/verschobene Übernahmen)
+      const geraeteFp = (window.pushAbos[u.uid]||[]).map(a=>a.endpoint.slice(-16)).sort().join(',');
       for(let t = new Date(jetzt); t.getTime() <= grenze + 86400000; t.setDate(t.getDate()+1)){
         const tag = isoDate(t).replace(/-/g,'');
         for(let n=1; n<=3; n++){
-          const seq = 'ck-'+tag+'-'+n, k = u.ntfyKanal + '|' + seq, w = soll[seq];
-          const fp = w ? w.at + '|' + w.text : '';
+          const seq = 'ck-'+tag+'-'+n, k = 'wp:' + u.uid + '|' + seq, w = soll[seq];
+          const fp = w ? w.at + '|' + w.text + '|' + geraeteFp : '';
           if(cache[k] === fp) continue;
           if(!w && !cache[k]){ cache[k] = ''; continue; } // nichts geplant -> nichts zu löschen
           if(anfragenRest-- <= 0) throw new Error('weiter beim nächsten Durchgang');
-          if(w) await ntfyPlanen(u.ntfyKanal, seq, w.at, w.titel, w.text);
-          else await ntfyPlanLoeschen(u.ntfyKanal, seq);
+          if(w) await wpPlanen(u.uid, seq, w.at, w.titel, w.text);
+          else await wpPlanLoeschen(u.uid, seq);
           cache[k] = fp;
         }
       }
-      if(h <= 0) cache[u.ntfyKanal+'|aus'] = '1'; else delete cache[u.ntfyKanal+'|aus'];
+      if(h <= 0) cache['wp:'+u.uid+'|aus'] = '1'; else delete cache['wp:'+u.uid+'|aus'];
     }
     // alte Einträge aufräumen
     const heuteTag = isoDate(new Date(jetzt - 86400000)).replace(/-/g,'');
@@ -7148,7 +7153,9 @@ async function ladePushEinstellung(){
   try{
     const snap = await getDoc(doc(db,'einstellungen','push'));
     const url = snap.exists() ? String(snap.data().relayUrl||'') : '';
-    pushRelayUrl = RELAY_RE.test(url) ? url : '';
+    const neu = RELAY_RE.test(url) ? url : '';
+    if(neu !== pushRelayUrl){ try{ localStorage.removeItem('chaos_vapid_pub'); }catch(e){} }
+    pushRelayUrl = neu;
     try{ localStorage.setItem('chaos_push_relay', pushRelayUrl); }catch(e){}
   } catch(e){ console.warn('Push-Einstellung nicht lesbar:', e.message); }
 }
@@ -7163,6 +7170,242 @@ async function relaySenden(daten){
   if(!j.ok) throw new Error(j.fehler || j.info || ('ntfy ' + (j.status||'?')));
   return j;
 }
+/* ===================== Web-Push (ohne ntfy) =====================
+   Jedes Gerät meldet sich einmal an ("Mitteilungen einschalten"). Die Anmeldung
+   (Adresse beim Push-Dienst + öffentliche Schlüssel des Geräts) liegt in
+   push_abos/{uid}. Beim Senden verschlüsselt der Kalender die Mitteilung für
+   jedes Ziel-Gerät (RFC 8291, aes128gcm) – nur das Gerät kann sie lesen – und
+   schickt sie an den eigenen Push-Weiterleiter (Google Apps Script), der sie
+   mit dem geheimen Familien-Schlüssel unterschreibt und weitergibt. */
+const PUSH_EP_RE = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\/[A-Za-z0-9_:\/.%=+-]{10,800}$/;
+window.pushAbos = {};
+let pushAbosUnsub = null;
+function aboOk(a){ return !!a && PUSH_EP_RE.test(String(a.endpoint||'')) && /^[A-Za-z0-9_-]{86,88}$/.test(String(a.p256dh||'')) && /^[A-Za-z0-9_-]{21,24}$/.test(String(a.auth||'')); }
+function startPushAbosListener(){
+  if(pushAbosUnsub) return;
+  pushAbosUnsub = onSnapshot(collection(db,'push_abos'), snap=>{
+    const m = {};
+    snap.docs.forEach(d=>{ if(!idOk(d.id)) return; const l = (Array.isArray(d.data().abos) ? d.data().abos : []).filter(aboOk); if(l.length) m[d.id] = l; });
+    window.pushAbos = m;
+    planeUebergabeErinnerungenBald();
+    if(document.getElementById('ntfyBereich')) aktualisiereNtfyBereich();
+  }, err=> console.warn('push_abos:', err.message));
+}
+window.startPushAbosListener = startPushAbosListener;
+function hatPush(uid){ return !!(window.pushAbos[uid]||[]).length; }
+window.hatPush = hatPush;
+
+function b64uEnc(bytes){ let s = ''; bytes.forEach(b=> s += String.fromCharCode(b)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function b64uDec(str){ str = String(str).replace(/-/g,'+').replace(/_/g,'/'); while(str.length % 4) str += '='; const bin = atob(str); const out = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i); return out; }
+function bytesVerbinden(...teile){ const n = teile.reduce((s,t)=>s+t.length,0); const out = new Uint8Array(n); let o = 0; teile.forEach(t=>{ out.set(t,o); o += t.length; }); return out; }
+
+async function wpVerschluesseln(abo, inhalt){
+  const te = new TextEncoder();
+  const ua = b64uDec(abo.p256dh), authGeheim = b64uDec(abo.auth);
+  const uaKey = await crypto.subtle.importKey('raw', ua, {name:'ECDH', namedCurve:'P-256'}, false, []);
+  const eph = await crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const geteilt = new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH', public: uaKey}, eph.privateKey, 256));
+  const hkdf = async (salt, ikm, info, laenge)=>{
+    const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF', hash:'SHA-256', salt, info}, k, laenge*8));
+  };
+  const ikm = await hkdf(authGeheim, geteilt, bytesVerbinden(te.encode('WebPush: info'), new Uint8Array([0]), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, bytesVerbinden(te.encode('Content-Encoding: aes128gcm'), new Uint8Array([0])), 16);
+  const nonce = await hkdf(salt, ikm, bytesVerbinden(te.encode('Content-Encoding: nonce'), new Uint8Array([0])), 12);
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const klar = bytesVerbinden(te.encode(JSON.stringify(inhalt)), new Uint8Array([2]));
+  const geheim = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv: nonce}, aes, klar));
+  const kopf = new Uint8Array(86);
+  kopf.set(salt, 0); new DataView(kopf.buffer).setUint32(16, 4096); kopf[20] = 65; kopf.set(asPub, 21);
+  return b64uEnc(bytesVerbinden(kopf, geheim));
+}
+window.wpVerschluesseln = wpVerschluesseln;
+function wpInhalt(titel, text, hash){
+  return {t: String(titel||'ChaosKalender').slice(0,120), b: String(text||'').slice(0,600), u: appLink(hash), tag: hash ? String(hash).slice(0,60) : 'ck'};
+}
+/* An alle Geräte der genannten Personen. Rückgabe: Set der UIDs, bei denen mindestens ein Gerät angenommen hat. */
+async function wpSenden(uids, titel, text, hash){
+  const inhalt = wpInhalt(titel, text, hash);
+  const liste = [];
+  for(const uid of uids) for(const a of (window.pushAbos[uid]||[])) liste.push({uid, endpoint:a.endpoint, body: await wpVerschluesseln(a, inhalt)});
+  if(!liste.length) return new Set();
+  const j = await relaySenden({aktion:'push', ziele: liste.map(z=>({endpoint:z.endpoint, body:z.body}))});
+  const ok = new Set();
+  (j.ergebnisse||[]).forEach((e,i)=>{ if(e && e.status >= 200 && e.status < 300 && liste[i]) ok.add(liste[i].uid); });
+  const tot = (j.ergebnisse||[]).filter(e=> e && (e.status===404 || e.status===410)).length;
+  if(tot && window.logEvent) window.logEvent('push_geraet_abgemeldet', {anzahl: tot});
+  return ok;
+}
+
+/* ---- Gerät an-/abmelden ---- */
+function pushMoeglich(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function istIOS(){ return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function istInstalliert(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function geraetId(){
+  let id = ''; try{ id = localStorage.getItem('chaos_geraet_id') || ''; }catch(e){}
+  if(!/^[a-z0-9]{12,24}$/.test(id)){ id = Array.from(crypto.getRandomValues(new Uint8Array(10)), b=> (b%36).toString(36)).join('') + Date.now().toString(36).slice(-6); try{ localStorage.setItem('chaos_geraet_id', id); }catch(e){} }
+  return id;
+}
+function geraetName(){
+  const ua = navigator.userAgent;
+  const art = /iPad/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android-Handy' : 'Android-Tablet') : /Windows/.test(ua) ? 'Windows-PC' : /Mac/.test(ua) ? 'Mac' : 'Gerät';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return (art + (br ? ' · ' + br : '')).slice(0,40);
+}
+async function vapidSchluessel(){
+  let pub = ''; try{ pub = localStorage.getItem('chaos_vapid_pub') || ''; }catch(e){}
+  if(/^[A-Za-z0-9_-]{86,88}$/.test(pub)) return pub;
+  if(!pushRelayUrl) await ladePushEinstellung();
+  if(!pushRelayUrl) throw new Error('Der Admin hat den Push-Weiterleiter noch nicht eingerichtet.');
+  const r = await fetch(pushRelayUrl + '?aktion=schluessel', {redirect:'follow', cache:'no-store'});
+  const j = await r.json();
+  if(!j.ok || !/^[A-Za-z0-9_-]{86,88}$/.test(j.publicKey||'')) throw new Error(j.fehler || 'Weiterleiter hat keinen Schlüssel – im Script einmal „einrichten“ ausführen.');
+  try{ localStorage.setItem('chaos_vapid_pub', j.publicKey); }catch(e){}
+  return j.publicKey;
+}
+async function eigeneAboListe(){
+  const snap = await getDoc(doc(db,'push_abos',auth.currentUser.uid));
+  return snap.exists() && Array.isArray(snap.data().abos) ? snap.data().abos.filter(aboOk) : [];
+}
+async function pushAboSpeichern(sub){
+  const j = sub.toJSON();
+  const eintrag = {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, geraetId: geraetId(), geraet: geraetName(), erstellt: new Date().toISOString()};
+  if(!aboOk(eintrag)) throw new Error('Dieses Gerät meldet einen unbekannten Push-Dienst.');
+  const alt = (await eigeneAboListe()).filter(a=> a.geraetId !== eintrag.geraetId && a.endpoint !== eintrag.endpoint);
+  const abos = [...alt, eintrag].slice(-6);
+  await setDoc(doc(db,'push_abos',auth.currentUser.uid), {abos, geaendertAm: new Date().toISOString()});
+}
+/* Service-Worker bereit? Mit Zeitgrenze, damit nichts ewig hängt (z.B. privater Modus). */
+function swBereit(ms){
+  return Promise.race([navigator.serviceWorker.ready, new Promise((_,nein)=> setTimeout(()=> nein(new Error('Der Hintergrund-Dienst des Kalenders läuft nicht – Seite neu laden (kein privater Modus).')), ms||6000))]);
+}
+async function geraetAbo(){
+  if(!pushMoeglich()) return null;
+  const reg = await swBereit(4000);
+  return reg.pushManager.getSubscription();
+}
+window.pushEinschalten = async function(){
+  if(!pushMoeglich()){ kontoMeldung('pushMeldung', false, 'Dieser Browser kann keine Mitteilungen empfangen.' + (istIOS() ? ' Auf dem iPhone/iPad: zuerst zum Home-Bildschirm hinzufügen (Anleitung unten) und den Kalender von dort öffnen.' : '')); return; }
+  if(istIOS() && !istInstalliert()){ kontoMeldung('pushMeldung', false, 'Auf dem iPhone/iPad geht das nur, wenn der Kalender auf dem Home-Bildschirm ist: Teilen-Knopf → „Zum Home-Bildschirm“, dann von dort öffnen.'); return; }
+  let erlaubnis = Notification.permission;
+  if(erlaubnis !== 'granted') erlaubnis = await Notification.requestPermission();   // direkt nach dem Antippen fragen
+  if(erlaubnis !== 'granted'){ kontoMeldung('pushMeldung', false, erlaubnis === 'denied' ? 'Mitteilungen sind für diese Seite blockiert. In den Browser-/Handy-Einstellungen für den ChaosKalender wieder erlauben.' : 'Nicht erlaubt.'); aktualisiereNtfyBereich(); return; }
+  try{
+    kontoMeldung('pushMeldung', true, 'Einen Moment …');
+    const pub = await vapidSchluessel();
+    const reg = await swBereit();
+    let sub = await reg.pushManager.getSubscription();
+    if(sub && sub.options && sub.options.applicationServerKey && b64uEnc(new Uint8Array(sub.options.applicationServerKey)) !== pub){ await sub.unsubscribe(); sub = null; }
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uDec(pub)});
+    await pushAboSpeichern(sub);
+    if(window.logEvent) window.logEvent('push_eingeschaltet', {geraet: geraetName()});
+    kontoMeldung('pushMeldung', true, 'Eingeschaltet ✓ – jetzt „Test an meine Geräte“ antippen.');
+    const b = document.getElementById('pushBanner'); if(b) b.remove();
+    aktualisiereNtfyBereich();
+  } catch(e){ kontoMeldung('pushMeldung', false, 'Einschalten ging nicht: ' + e.message + regelHinweis(e)); if(window.logEvent) window.logEvent('push_fehler', {fehler: 'einschalten: ' + String(e.message||e).slice(0,200)}); }
+};
+window.pushAusschalten = async function(){
+  try{
+    const sub = await geraetAbo();
+    const ep = sub ? sub.endpoint : '';
+    if(sub) await sub.unsubscribe();
+    const abos = (await eigeneAboListe()).filter(a=> a.geraetId !== geraetId() && a.endpoint !== ep);
+    await setDoc(doc(db,'push_abos',auth.currentUser.uid), {abos, geaendertAm: new Date().toISOString()});
+    if(window.logEvent) window.logEvent('push_ausgeschaltet', {});
+    kontoMeldung('pushMeldung', true, 'Auf diesem Gerät ausgeschaltet.');
+    aktualisiereNtfyBereich();
+  } catch(e){ kontoMeldung('pushMeldung', false, 'Fehler: ' + e.message + regelHinweis(e)); }
+};
+window.pushTest = async function(){
+  const box = document.getElementById('pushMeldung');
+  const zeile = (ok, t) => `<div class="${ok?'konto-ok':'konto-fehler'}" style="margin-top:4px;">${t}</div>`;
+  if(box) box.innerHTML = '<div class="konto-info">Teste …</div>';
+  let html = '';
+  const t0 = Date.now();
+  if(!pushRelayUrl) await ladePushEinstellung();
+  if(!pushRelayUrl) html += zeile(false, '1. Push-Weiterleiter: <b>noch nicht eingerichtet</b> – das macht der Admin unter ⚙️.');
+  else try{
+    const r = await fetch(pushRelayUrl, {redirect:'follow', cache:'no-store'}); const j = await r.json();
+    html += zeile(!!j.ok && j.version >= 2, `1. Push-Weiterleiter: ${j.ok && j.version >= 2 ? 'ok' : escapeHtml(j.info || 'alte Version – bitte Script v2 bereitstellen')} (${Date.now()-t0} ms)`);
+  } catch(e){ html += zeile(false, `1. Push-Weiterleiter: <b>nicht erreichbar</b> (${escapeHtml(e.message)}).`); }
+  const meine = window.pushAbos[window.myUid] || [];
+  if(!meine.length) html += zeile(false, '2. Keines deiner Geräte ist angemeldet – zuerst „Mitteilungen einschalten“.');
+  else try{
+    const ok = await wpSenden([window.myUid], 'Test von ChaosKalender', 'Mitteilungen funktionieren. 🎉 ' + new Date().toLocaleTimeString('de-CH'), '');
+    html += zeile(ok.size > 0, ok.size ? `2. Test an ${meine.length} Gerät${meine.length>1?'e':''} verschickt ✓ – die Mitteilung sollte gleich erscheinen.` : '2. Der Push-Dienst hat die Mitteilung <b>nicht angenommen</b>. Bitte auf diesem Gerät „Ausschalten“ und wieder „Einschalten“.');
+  } catch(e){ html += zeile(false, '2. Senden fehlgeschlagen: ' + escapeHtml(e.message)); }
+  html += `<div class="konto-info" style="margin-top:6px;">Kommt nichts? Handy-Einstellungen → Mitteilungen → ${istIOS() ? 'ChaosKalender' : 'Chrome bzw. ChaosKalender'} erlauben, „Nicht stören“ aus. Auf Android ggf. die Akku-Optimierung für Chrome ausschalten.</div>`;
+  if(box) box.innerHTML = html;
+  if(window.logEvent) window.logEvent('push_test', {ergebnis: box ? box.textContent.slice(0,300) : ''});
+};
+/* Beim Öffnen: Anmeldung dieses Geräts aktuell halten (Push-Dienste erneuern die Adresse manchmal). */
+async function pushAboAuffrischen(){
+  try{
+    if(!pushMoeglich() || Notification.permission !== 'granted' || !auth.currentUser) return;
+    if(!pushRelayUrl) await ladePushEinstellung();
+    if(!pushRelayUrl) return;
+    let sub = await geraetAbo();
+    if(!sub){ const pub = await vapidSchluessel(); const reg = await swBereit(); sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey: b64uDec(pub)}); }
+    const meine = await eigeneAboListe();
+    if(!meine.some(a=> a.endpoint === sub.endpoint)) await pushAboSpeichern(sub);
+  } catch(e){ console.warn('Push auffrischen:', e.message); }
+}
+/* Einladung zum Einschalten (einmal, bis man es macht oder "Später" wählt – dann wieder nach 3 Tagen). */
+function pushBannerZeigen(){
+  try{
+    if(!pushMoeglich() && !istIOS()) return;
+    if(typeof Notification !== 'undefined' && Notification.permission !== 'default') return;
+    if(hatPushGeraet()) return;
+    const spaeter = parseInt(localStorage.getItem('chaos_push_banner_spaeter')||'0',10)||0;
+    if(Date.now() < spaeter) return;
+    if(document.getElementById('pushBanner')) return;
+    const iosOhne = istIOS() && !istInstalliert();
+    const d = document.createElement('div');
+    d.id = 'pushBanner';
+    d.style.cssText = 'position:fixed; left:12px; right:12px; bottom:86px; max-width:440px; margin:0 auto; z-index:900; background:#fff; border:1px solid #D8D2C4; border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.18); padding:12px 14px; font-size:14px; line-height:1.35;';
+    d.innerHTML = iosOhne
+      ? `<b>🔔 Mitteilungen aufs iPhone?</b><br>Tippe unten in Safari auf den Teilen-Knopf → <b>„Zum Home-Bildschirm“</b>. Öffne den ChaosKalender dann vom Home-Bildschirm und schalte unter ⚙️ die Mitteilungen ein.<div style="text-align:right; margin-top:8px;"><button class="cr-save" onclick="pushBannerSpaeter()">Verstanden</button></div>`
+      : `<b>🔔 Mitteilungen einschalten?</b><br>Dann meldet sich der ChaosKalender, wenn eine Nachricht oder Anfrage für dich kommt.<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;"><button class="cr-del" onclick="pushBannerSpaeter()">Später</button><button class="cr-save" onclick="pushEinschaltenBanner()">Einschalten</button></div>`;
+    document.body.appendChild(d);
+  }catch(e){}
+}
+function hatPushGeraet(){ return (window.pushAbos[window.myUid]||[]).some(a=> a.geraetId === geraetId()); }
+window.pushBannerSpaeter = function(){ try{ localStorage.setItem('chaos_push_banner_spaeter', String(Date.now() + 3*86400000)); }catch(e){} const b = document.getElementById('pushBanner'); if(b) b.remove(); };
+window.pushEinschaltenBanner = async function(){
+  const b = document.getElementById('pushBanner');
+  let erlaubnis = Notification.permission;
+  if(erlaubnis !== 'granted') erlaubnis = await Notification.requestPermission();
+  if(b) b.remove();
+  if(erlaubnis !== 'granted'){ window.pushBannerSpaeter(); return; }
+  try{
+    const pub = await vapidSchluessel();
+    const reg = await swBereit();
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey: b64uDec(pub)});
+    await pushAboSpeichern(sub);
+    if(window.logEvent) window.logEvent('push_eingeschaltet', {geraet: geraetName(), ueber:'banner'});
+    pushWarnung('🔔 Mitteilungen sind eingeschaltet.');
+  } catch(e){ pushWarnung('⚠️ Mitteilungen einschalten ging nicht: ' + e.message); }
+};
+function pushStart(){
+  startPushAbosListener();
+  pushAboAuffrischen();
+  setTimeout(pushBannerZeigen, 4000);
+}
+window.pushStart = pushStart;
+async function wpPlanen(fuerUid, seq, atSek, titel, text){
+  const inhalt = wpInhalt(titel, text, '');
+  const ziele = [];
+  for(const a of (window.pushAbos[fuerUid]||[])) ziele.push({endpoint:a.endpoint, body: await wpVerschluesseln(a, inhalt)});
+  if(!ziele.length) return;
+  await relaySenden({aktion:'planen', fuer: fuerUid, seq, um: atSek*1000, ziele});
+}
+async function wpPlanLoeschen(fuerUid, seq){
+  await relaySenden({aktion:'loeschen', fuer: fuerUid, seq});
+}
+
 function appLink(hash){ return location.origin + location.pathname + (hash ? '#'+hash : ''); }
 const NTFY_KANAL_RE = /^[A-Za-z0-9_-]{16,64}$/;
 function neuerNtfyKanal(){
@@ -7218,7 +7461,7 @@ window.relaySpeichern = async function(){
   if(url && !RELAY_RE.test(url)){ kontoMeldung('relayMeldung', false, 'Das ist keine gültige Apps-Script-Adresse. Sie muss so aussehen: https://script.google.com/macros/s/…/exec'); return; }
   try{
     await setDoc(doc(db,'einstellungen','push'), {relayUrl: url, geaendertAm: new Date().toISOString()});
-    pushRelayUrl = url; try{ localStorage.setItem('chaos_push_relay', url); }catch(e){}
+    pushRelayUrl = url; try{ localStorage.setItem('chaos_push_relay', url); localStorage.removeItem('chaos_vapid_pub'); }catch(e){}
     if(window.logEvent) window.logEvent('push_weiterleiter_gesetzt', {gesetzt: !!url});
     kontoMeldung('relayMeldung', true, url ? 'Gespeichert. Alle Geräte nutzen ihn ab dem nächsten Öffnen.' : 'Entfernt.');
   } catch(e){ kontoMeldung('relayMeldung', false, 'Fehler: ' + e.message + regelHinweis(e)); }
@@ -7231,23 +7474,33 @@ window.relayPruefen = async function(){
     kontoMeldung('relayMeldung', !!j.ok, j.ok ? 'Weiterleiter antwortet: ' + escapeHtml(j.info||'ok') : 'Antwort: ' + escapeHtml(JSON.stringify(j)));
   } catch(e){ kontoMeldung('relayMeldung', false, 'Keine Antwort: ' + escapeHtml(e.message) + ' – ist bei „Zugriff“ wirklich „Jeder“ eingestellt?'); }
 };
-async function aktualisiereNtfyBereich(kanal){
+async function aktualisiereNtfyBereich(){
   const box = document.getElementById('ntfyBereich');
   if(!box) return;
   const adminTeil = relayAdminHtml();
-  if(!kanal){
-    box.innerHTML = adminTeil + `🔔 Push ist für dich <b>aus</b>.
-      <div style="margin-top:8px;"><button class="cr-save" onclick="ntfyEinrichten()">Push einrichten</button></div>`;
-    return;
+  const meine = window.pushAbos[window.myUid] || [];
+  const andere = meine.filter(a=> a.geraetId !== geraetId());
+  const liste = meine.length ? `<div class="konto-info" style="margin-top:6px;">Angemeldete Geräte: ${meine.map(a=> escapeHtml(a.geraet||'Gerät') + (a.geraetId===geraetId() ? ' <b>(dieses)</b>' : '')).join(' · ')}</div>` : '';
+  let status = '', knoepfe = '';
+  let sub = null; try{ sub = await geraetAbo(); }catch(e){}
+  const hier = !!sub && meine.some(a=> a.endpoint === sub.endpoint);
+  if(!pushMoeglich()){
+    status = istIOS() ? '📱 Auf dem iPhone/iPad gehen Mitteilungen nur, wenn der Kalender <b>auf dem Home-Bildschirm</b> ist (Anleitung unten).' : '🔕 Dieser Browser kann keine Mitteilungen empfangen.';
+  } else if(istIOS() && !istInstalliert()){
+    status = '📱 Zuerst den Kalender <b>zum Home-Bildschirm hinzufügen</b> und von dort öffnen (Anleitung unten).';
+  } else if(Notification.permission === 'denied'){
+    status = '🚫 Mitteilungen sind für diese Seite <b>blockiert</b>. In den Browser-/Handy-Einstellungen wieder erlauben, dann hier einschalten.';
+    knoepfe = `<button class="cr-save" onclick="pushEinschalten()">Nochmals versuchen</button>`;
+  } else if(hier){
+    status = '✅ Mitteilungen sind auf <b>diesem Gerät eingeschaltet</b>.';
+    knoepfe = `<button class="cr-save" onclick="pushTest()">Test an meine Geräte</button><button class="cr-del" onclick="pushAusschalten()">Auf diesem Gerät ausschalten</button>`;
+  } else {
+    status = '🔔 Auf diesem Gerät sind Mitteilungen <b>aus</b>.' + (andere.length ? ' (Auf anderen Geräten von dir sind sie an.)' : '');
+    knoepfe = `<button class="cr-save" onclick="pushEinschalten()">Mitteilungen einschalten</button>` + (meine.length ? `<button class="cr-save" onclick="pushTest()">Test an meine Geräte</button>` : '');
   }
-  box.innerHTML = adminTeil + `✅ Push ist <b>eingerichtet</b>. Dein Kanal für die ntfy-App:
-    <div class="ntfy-kanal" id="ntfyKanalText">${escapeHtml(kanal)}</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="cr-save" onclick="ntfyKopieren()">Kanal kopieren</button>
-      <button class="cr-save" onclick="ntfyTest()">Test-Push an mich</button>
-      <button class="cr-del" onclick="ntfyAusschalten()">Push ausschalten</button>
-    </div>`;
+  box.innerHTML = adminTeil + status + (knoepfe ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">${knoepfe}</div>` : '') + liste;
 }
+window.aktualisiereNtfyBereich = aktualisiereNtfyBereich;
 window.ntfyEinrichten = async function(){
   try{
     const kanal = neuerNtfyKanal();
@@ -7320,16 +7573,22 @@ async function benachrichtige(uids, titel, text, hash){
     const ziele = [...new Set(uids||[])].filter(u=> u && u !== window.myUid);
     const zeilen = String(text||'').split('\n').map(z=>z.trim()).filter(z=> z && !/^(Bitte in der App|Du kannst in der App)/.test(z));
     const details = zeilen.slice(1).join('\n') || zeilen.join('\n');
-    let n = 0; const ohne = [], fehl = [];
-    for(const uid of ziele){
-      const u = (window.allActiveUsers||[]).find(x=>x.uid===uid);
-      if(!u || !NTFY_KANAL_RE.test(u.ntfyKanal||'')){ ohne.push(u ? u.username : '?'); continue; }
-      try{ if(await ntfySenden(u.ntfyKanal, titel, details, hash)) n++; else fehl.push(u.username); }
-      catch(e){ fehl.push(u.username); if(window.logEvent) window.logEvent('push_fehler', {an:u.username, fehler: String(e.message||e).slice(0,300)}); }
+    const name = uid => { const u = (window.allActiveUsers||[]).find(x=>x.uid===uid); return u ? u.username : '?'; };
+    const ohne = ziele.filter(u=> !hatPush(u)).map(name);
+    const mit = ziele.filter(u=> hatPush(u));
+    let fehl = [], n = 0;
+    if(mit.length){
+      if(!pushRelayUrl){ fehl = mit.map(name); if(window.logEvent) window.logEvent('push_kein_weiterleiter', {}); }
+      else try{
+        let ok;
+        try{ ok = await wpSenden(mit, titel, details, hash); }
+        catch(e1){ if(/angemeldet|freigeschaltet|zu viele|unbekannt/.test(e1.message)) throw e1; await new Promise(r=>setTimeout(r,1500)); ok = await wpSenden(mit, titel, details, hash); }
+        n = ok.size; fehl = mit.filter(u=> !ok.has(u)).map(name);
+      } catch(e){ fehl = mit.map(name); if(window.logEvent) window.logEvent('push_fehlgeschlagen', {weg:'webpush', fehler: String(e.message||e).slice(0,200)}); }
     }
     if(n && window.logEvent) window.logEvent('push_gesendet', {anzahl:n, titel});
     if(ohne.length && window.logEvent) window.logEvent('push_kein_kanal', {an: ohne.join(', '), titel});
-    if(fehl.length) pushWarnung('⚠️ Push-Nachricht an ' + fehl.join(', ') + ' ist nicht angekommen. Bitte direkt Bescheid geben (Anruf/WhatsApp).');
+    if(fehl.length) pushWarnung('⚠️ Mitteilung an ' + fehl.join(', ') + ' ist nicht angekommen. Bitte direkt Bescheid geben (Anruf/WhatsApp).');
     return {gesendet:n, ohne, fehl};
   } catch(e){
     console.warn('Push fehlgeschlagen:', e);
@@ -7371,6 +7630,15 @@ function betreuungMailText(r, eintrag, einleitung){
 }
 /* Link aus einer Push-Nachricht (…#termin=ID oder …#anfragen) nach dem Laden öffnen. */
 let deepLinkErledigt = false;
+/* Tippen auf eine Mitteilung, während der Kalender schon offen ist: Der Service-Worker schickt den Link hierher. */
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{
+  const d = e.data || {};
+  if(d.typ !== 'ck-link' || typeof d.url !== 'string') return;
+  const h = d.url.indexOf('#') >= 0 ? d.url.slice(d.url.indexOf('#')) : '';
+  if(!/^#(termin=[A-Za-z0-9_-]{1,120}|anfragen|chat=[A-Za-z0-9_-]{1,400})$/.test(h)) return;
+  try{ history.replaceState(history.state, '', location.pathname + location.search + h); }catch(_){ return; }
+  deepLinkErledigt = false; pruefeDeepLink();
+});
 function pruefeDeepLink(){
   if(deepLinkErledigt) return;
   const h = location.hash || '';
@@ -7612,11 +7880,11 @@ window.fcChatOeffnen = function(uids){
   fc.id = fcId(fc.uids); fc.ansicht = 'chat'; fc.msgs = []; fc.suche = ''; fc.bild = null;
   if(!ckStapel.includes('fc2')) ckPush('fc2');
   const andere = fc.uids.filter(u=>u!==window.myUid);
-  const ohnePush = andere.filter(u=>{ const x = (window.allActiveUsers||[]).find(y=>y.uid===u); return !x || !NTFY_KANAL_RE.test(x.ntfyKanal||''); }).map(fcName);
+  const ohnePush = andere.filter(u=> !hatPush(u)).map(fcName);
   const pushTxt = ohnePush.length ? ` · 🔕 ohne Push: ${ohnePush.join(', ')}` : ' · 🔔 alle bekommen Push';
   document.getElementById('fcTitel').innerHTML = escapeHtml(fcTitel(fc.uids)) + (andere.length>1
     ? `<small>Gruppe · ${escapeHtml(fc.uids.map(u=>u===window.myUid?'du':fcName(u)).join(', ') + pushTxt)}</small>`
-    : `<small>${escapeHtml(ohnePush.length ? '🔕 bekommt keine Push-Nachrichten (nicht eingerichtet)' : '🔔 bekommt Push-Nachrichten')}</small>`);
+    : `<small>${escapeHtml(ohnePush.length ? '🔕 bekommt keine Mitteilungen (nicht eingeschaltet)' : '🔔 bekommt Mitteilungen')}</small>`);
   document.getElementById('fcSucheBtn').style.display = '';
   const kannAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const kannScreen = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);

@@ -1,32 +1,62 @@
 /**
  * ChaosKalender – Push-Weiterleiter (Google Apps Script)
- * Version 1 · 01.01.2027
+ * Version 2 · 01.01.2027 – Web-Push direkt aufs Handy, ohne ntfy
  *
- * Warum: ntfy.sh nimmt seit Mitte Dezember 2026 keine Nachrichten mehr direkt
- * von Webseiten an. Von einem Server aus ist das Senden weiterhin erlaubt.
- * Dieses Script ist dieser "Server": Der ChaosKalender schickt ihm die
- * Push-Nachricht, das Script prüft sie und gibt sie an ntfy.sh weiter.
+ * Was es macht:
+ *  - Der ChaosKalender verschlüsselt jede Mitteilung selbst (nur das Ziel-Gerät
+ *    kann sie lesen) und schickt sie hierher.
+ *  - Dieses Script unterschreibt sie mit dem geheimen Familien-Schlüssel
+ *    (VAPID) und gibt sie an den Push-Dienst des Handys weiter
+ *    (Google/Android, Apple/iPhone, Mozilla/Firefox, Microsoft).
+ *  - Erinnerungen ("in X Stunden übernimmst du die Kinder") werden hier
+ *    gespeichert und alle 10 Minuten zur richtigen Zeit verschickt.
  *
  * Sicherheit:
- *  - Angenommen wird nur, wer im ChaosKalender angemeldet UND freigeschaltet
- *    ist (Prüfung des Firebase-Anmeldeschlüssels bei Google).
- *  - Gesendet wird nur an Push-Kanäle, die wirklich einer Person im
- *    ChaosKalender gehören – niemand kann das Script für fremde Kanäle oder
- *    Spam benutzen.
- *  - Höchstens 120 Nachrichten pro Person und Stunde.
- *  - Das Script hat KEINE eigenen Rechte an der Datenbank: Es liest nur mit
- *    dem Anmeldeschlüssel der sendenden Person, also genau das, was diese
- *    Person im Kalender auch sehen darf.
- *  - Es speichert keine Nachrichten.
+ *  - Angenommen wird nur, wer im ChaosKalender angemeldet UND freigeschaltet ist.
+ *  - Gesendet wird nur an Geräte, die im ChaosKalender angemeldet sind
+ *    (Sammlung push_abos).
+ *  - Der geheime Schlüssel bleibt hier im Script (Script-Eigenschaften) und
+ *    verlässt es nie. Der Inhalt der Mitteilungen ist verschlüsselt – das
+ *    Script kann ihn nicht lesen.
+ *  - Höchstens 200 Mitteilungen pro Person und Stunde.
+ *  - Keine eigenen Datenbank-Rechte: gelesen wird nur mit der Anmeldung der
+ *    sendenden Person.
  *
- * Einrichten: siehe Anleitung "Push-Weiterleiter einrichten".
+ * EINMALIG: Oben in der Funktionsauswahl "einrichten" wählen und auf
+ * "Ausführen" klicken (erstellt den Schlüssel und den 10-Minuten-Zeitplan).
  */
 
 const FIREBASE_API_KEY = 'AIzaSyCEh6YXaspT0sXaOA2PKFgfBPzr7XDFSoc'; // öffentlicher Web-Schlüssel (steht auch im Kalender)
 const FIREBASE_PROJEKT = 'chaoskalender-e5f88';
 const KALENDER_ADRESSE = 'https://andreaszhaw.github.io/ChaosKalender';
-const NTFY = 'https://ntfy.sh';
-const MAX_PRO_STUNDE = 120;
+const MAX_PRO_STUNDE = 200;
+const PUSH_HOST_RE = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\/[A-Za-z0-9_:\/.%=+-]{10,800}$/;
+
+/* ================= Einrichten (einmal im Editor ausführen) ================= */
+function einrichten() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('vapid_d')) {
+    let d = 0n;
+    while (d <= 0n || d >= EC.n) {
+      const seed = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), String(Date.now()), String(Math.random())].join('|');
+      d = bytesZuZahl(sha256(seed));
+    }
+    const Q = ecMal(d, [EC.gx, EC.gy]);
+    const pub = [4].concat(zahlZuBytes(Q[0]), zahlZuBytes(Q[1]));
+    p.setProperty('vapid_d', d.toString(16));
+    p.setProperty('vapid_pub', b64url(pub));
+  }
+  const da = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'zeitplanAusfuehren'; });
+  if (!da) ScriptApp.newTrigger('zeitplanAusfuehren').timeBased().everyMinutes(10).create();
+  Logger.log('Fertig. Öffentlicher Schlüssel: ' + p.getProperty('vapid_pub'));
+}
+
+/* ================= Web-Anfragen ================= */
+function doGet(e) {
+  const pub = PropertiesService.getScriptProperties().getProperty('vapid_pub') || '';
+  if (e && e.parameter && e.parameter.aktion === 'schluessel') return antwort({ ok: !!pub, publicKey: pub, fehler: pub ? '' : 'einrichten noch nicht ausgeführt' });
+  return antwort({ ok: !!pub, info: pub ? 'ChaosKalender Push-Weiterleiter bereit (v2)' : 'Bitte im Script einmal "einrichten" ausführen', version: 2 });
+}
 
 function doPost(e) {
   try {
@@ -34,61 +64,114 @@ function doPost(e) {
     const uid = angemeldetePerson(d.idToken);
     if (!uid) return antwort({ ok: false, fehler: 'nicht angemeldet' });
     if (!istAktiv(uid, d.idToken)) return antwort({ ok: false, fehler: 'Konto nicht freigeschaltet' });
+    if (!PropertiesService.getScriptProperties().getProperty('vapid_d')) return antwort({ ok: false, fehler: 'Weiterleiter: einrichten noch nicht ausgeführt' });
+    const aktion = String(d.aktion || '');
 
-    const topic = String(d.topic || '');
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(topic)) return antwort({ ok: false, fehler: 'ungültiger Kanal' });
-    if (!kanalGehoertZurFamilie(topic, d.idToken)) return antwort({ ok: false, fehler: 'unbekannter Kanal' });
-    if (!imLimit(uid)) return antwort({ ok: false, fehler: 'zu viele Nachrichten – bitte später nochmals' });
-
-    const aktion = String(d.aktion || 'senden');
+    // Erinnerungen gehören der Person, die sie bekommt ("fuer"). Jedes Familien-Gerät
+    // darf sie planen/ändern – so stimmen sie auch, wenn die Person selbst länger
+    // nicht in den Kalender schaut. Gleiche Nummer = wird ersetzt, nie doppelt.
+    const fuer = String(d.fuer || '');
     if (aktion === 'loeschen') {
-      const seq = String(d.sequence_id || '');
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(seq)) return antwort({ ok: false, fehler: 'ungültige Nummer' });
-      const r = UrlFetchApp.fetch(NTFY + '/' + topic + '/' + seq, { method: 'delete', muteHttpExceptions: true });
-      const c = r.getResponseCode();
-      return antwort({ ok: c < 300 || c === 404, status: c });
+      const seq = String(d.seq || '');
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(seq) || !/^[A-Za-z0-9_-]{1,128}$/.test(fuer)) return antwort({ ok: false, fehler: 'ungültige Nummer' });
+      PropertiesService.getScriptProperties().deleteProperty('plan_' + fuer + '_' + seq);
+      return antwort({ ok: true });
     }
 
-    const msg = {
-      topic: topic,
-      title: String(d.title || 'ChaosKalender').slice(0, 120),
-      message: String(d.message || ' ').slice(0, 1000),
-      priority: 4,
-      tags: [aktion === 'planen' ? 'alarm_clock' : 'date']
-    };
-    const click = String(d.click || '');
-    if ((click === KALENDER_ADRESSE || click.indexOf(KALENDER_ADRESSE + '/') === 0 || click.indexOf(KALENDER_ADRESSE + '#') === 0) && click.length < 400) msg.click = click;
-    if (aktion === 'planen') {
-      const seq = String(d.sequence_id || '');
-      const delay = String(d.delay || '');
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(seq) || !/^\d{9,11}$/.test(delay)) return antwort({ ok: false, fehler: 'ungültige Planung' });
-      msg.sequence_id = seq;
-      msg.delay = delay;
+    const ziele = Array.isArray(d.ziele) ? d.ziele.slice(0, 40) : [];
+    if (!ziele.length) return antwort({ ok: false, fehler: 'keine Ziele' });
+    for (let i = 0; i < ziele.length; i++) {
+      const z = ziele[i];
+      if (!z || !PUSH_HOST_RE.test(String(z.endpoint || '')) || !/^[A-Za-z0-9_-]{100,6000}$/.test(String(z.body || ''))) return antwort({ ok: false, fehler: 'ungültiges Ziel' });
     }
-    const r = UrlFetchApp.fetch(NTFY + '/', {
-      method: 'post', contentType: 'application/json', payload: JSON.stringify(msg), muteHttpExceptions: true
-    });
-    const c = r.getResponseCode();
-    return antwort({ ok: c < 300, status: c, info: c < 300 ? '' : r.getContentText().slice(0, 200) });
+    const abos = familienAbos(d.idToken);
+    if (!abos) return antwort({ ok: false, fehler: 'Geräteliste nicht lesbar' });
+
+    if (aktion === 'planen') {
+      const seq = String(d.seq || '');
+      const um = Number(d.um);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(seq) || !(um > Date.now() - 60000) || um > Date.now() + 8 * 86400000) return antwort({ ok: false, fehler: 'ungültige Planung' });
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(fuer)) return antwort({ ok: false, fehler: 'ungültige Person' });
+      for (let i = 0; i < ziele.length; i++) if (abos[ziele[i].endpoint] !== fuer) return antwort({ ok: false, fehler: 'Gerät gehört nicht zu dieser Person' });
+      if (!imLimit(uid, 1)) return antwort({ ok: false, fehler: 'zu viele Anfragen – bitte später nochmals' });
+      const props = PropertiesService.getScriptProperties();
+      const meine = Object.keys(props.getProperties()).filter(function (k) { return k.indexOf('plan_' + fuer + '_') === 0; });
+      if (meine.length >= 40 && !props.getProperty('plan_' + fuer + '_' + seq)) return antwort({ ok: false, fehler: 'zu viele geplante Erinnerungen' });
+      const wert = JSON.stringify({ um: um, ziele: ziele.map(function (z) { return { endpoint: z.endpoint, body: z.body }; }) });
+      if (wert.length > 8500) return antwort({ ok: false, fehler: 'Erinnerung zu gross' });
+      props.setProperty('plan_' + fuer + '_' + seq, wert);
+      return antwort({ ok: true });
+    }
+
+    if (aktion === 'push') {
+      for (let i = 0; i < ziele.length; i++) if (!abos[ziele[i].endpoint]) return antwort({ ok: false, fehler: 'unbekanntes Gerät' });
+      if (!imLimit(uid, ziele.length)) return antwort({ ok: false, fehler: 'zu viele Mitteilungen – bitte später nochmals' });
+      const ergebnisse = ziele.map(function (z) { return { endpoint: z.endpoint, status: sendeWebPush(z.endpoint, z.body, d.dringend === false ? 'normal' : 'high') }; });
+      return antwort({ ok: true, ergebnisse: ergebnisse });
+    }
+    return antwort({ ok: false, fehler: 'unbekannte Aktion' });
   } catch (err) {
     return antwort({ ok: false, fehler: String(err && err.message || err).slice(0, 200) });
   }
 }
 
-/* Kurzer Test im Browser: Die Adresse des Scripts öffnen -> "bereit". */
-function doGet() {
-  return antwort({ ok: true, info: 'ChaosKalender Push-Weiterleiter bereit' });
+/* Läuft alle 10 Minuten: fällige Erinnerungen verschicken. */
+function zeitplanAusfuehren() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const alle = props.getProperties();
+    const jetzt = Date.now();
+    Object.keys(alle).forEach(function (k) {
+      if (k.indexOf('plan_') !== 0) return;
+      let p = null; try { p = JSON.parse(alle[k]); } catch (e) { }
+      if (!p || !p.um) { props.deleteProperty(k); return; }
+      if (p.um > jetzt + 5 * 60000) return;            // noch nicht fällig (5 Min. Spielraum)
+      props.deleteProperty(k);
+      if (p.um < jetzt - 6 * 3600000) return;          // viel zu alt -> verwerfen
+      (p.ziele || []).forEach(function (z) { try { sendeWebPush(z.endpoint, z.body, 'high'); } catch (e) { } });
+    });
+  } finally { lock.releaseLock(); }
 }
 
+/* ================= Web-Push ================= */
+function sendeWebPush(endpoint, bodyB64, dringlichkeit) {
+  const m = endpoint.match(/^https:\/\/[^\/]+/);
+  const r = UrlFetchApp.fetch(endpoint, {
+    method: 'post',
+    contentType: 'application/octet-stream',
+    payload: b64urlZuBytes(bodyB64),
+    headers: { Authorization: vapidKopf(m[0]), 'Content-Encoding': 'aes128gcm', TTL: '86400', Urgency: dringlichkeit || 'high' },
+    muteHttpExceptions: true
+  });
+  return r.getResponseCode();   // 201 = angenommen, 404/410 = Gerät abgemeldet
+}
+
+function vapidKopf(aud) {
+  const cache = CacheService.getScriptCache();
+  const key = 'jwt_' + aud;
+  let jwt = cache.get(key);
+  if (!jwt) {
+    const props = PropertiesService.getScriptProperties();
+    const kopf = b64url(textBytes(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+    const daten = b64url(textBytes(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: KALENDER_ADRESSE })));
+    const sig = ecdsaSign(BigInt('0x' + props.getProperty('vapid_d')), textBytes(kopf + '.' + daten));
+    jwt = kopf + '.' + daten + '.' + b64url(sig);
+    cache.put(key, jwt, 6 * 3600);
+  }
+  return 'vapid t=' + jwt + ', k=' + PropertiesService.getScriptProperties().getProperty('vapid_pub');
+}
+
+/* ================= Prüfungen ================= */
 function antwort(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/* Prüft den Anmeldeschlüssel bei Google und gibt die Personen-ID zurück. */
 function angemeldetePerson(idToken) {
   if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 4000) return null;
   const cache = CacheService.getScriptCache();
-  const key = 'tok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
+  const key = 'tok_' + b64url(sha256(idToken));
   const gemerkt = cache.get(key);
   if (gemerkt) return gemerkt;
   const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
@@ -97,13 +180,13 @@ function angemeldetePerson(idToken) {
   if (r.getResponseCode() !== 200) return null;
   const u = (JSON.parse(r.getContentText()).users || [])[0];
   if (!u || !u.localId) return null;
-  cache.put(key, u.localId, 1800); // 30 Minuten merken
+  cache.put(key, u.localId, 1800);
   return u.localId;
 }
 
-function firestore(pfad, idToken, optionen) {
-  const o = Object.assign({ muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + idToken } }, optionen || {});
-  return UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJEKT + '/databases/(default)/documents' + pfad, o);
+function firestore(pfad, idToken) {
+  return UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJEKT + '/databases/(default)/documents' + pfad,
+    { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + idToken } });
 }
 
 function istAktiv(uid, idToken) {
@@ -112,32 +195,106 @@ function istAktiv(uid, idToken) {
   const r = firestore('/users/' + encodeURIComponent(uid), idToken);
   if (r.getResponseCode() !== 200) return false;
   const f = (JSON.parse(r.getContentText()).fields || {});
-  const ok = f.status && f.status.stringValue === 'active';
+  const ok = !!(f.status && f.status.stringValue === 'active');
   if (ok) cache.put('aktiv_' + uid, '1', 600);
   return ok;
 }
 
-function kanalGehoertZurFamilie(topic, idToken) {
-  const cache = CacheService.getScriptCache();
-  if (cache.get('kanal_' + topic)) return true;
-  const r = firestore(':runQuery', idToken, {
-    method: 'post', contentType: 'application/json',
-    payload: JSON.stringify({ structuredQuery: {
-      from: [{ collectionId: 'users' }],
-      where: { fieldFilter: { field: { fieldPath: 'ntfyKanal' }, op: 'EQUAL', value: { stringValue: topic } } },
-      limit: 1
-    } })
+/* Alle angemeldeten Geräte der Familie: { endpoint: uid } */
+function familienAbos(idToken) {
+  const r = firestore('/push_abos?pageSize=100', idToken);
+  if (r.getResponseCode() !== 200) return null;
+  const out = {};
+  (JSON.parse(r.getContentText()).documents || []).forEach(function (doc) {
+    const uid = String(doc.name || '').split('/').pop();
+    const liste = (((doc.fields || {}).abos || {}).arrayValue || {}).values || [];
+    liste.forEach(function (v) {
+      const f = (v.mapValue || {}).fields || {};
+      const ep = f.endpoint && f.endpoint.stringValue;
+      if (ep) out[ep] = uid;
+    });
   });
-  if (r.getResponseCode() !== 200) return false;
-  const treffer = JSON.parse(r.getContentText()).some(function (x) { return x && x.document; });
-  if (treffer) cache.put('kanal_' + topic, '1', 600);
-  return treffer;
+  return out;
 }
 
-function imLimit(uid) {
+function imLimit(uid, anzahl) {
   const cache = CacheService.getScriptCache();
   const key = 'n_' + uid + '_' + Math.floor(Date.now() / 3600000);
-  const n = Number(cache.get(key) || 0) + 1;
+  const n = Number(cache.get(key) || 0) + (anzahl || 1);
   cache.put(key, String(n), 3700);
   return n <= MAX_PRO_STUNDE;
+}
+
+/* ================= Hilfsfunktionen: Bytes, Base64, SHA-256, HMAC ================= */
+function ub(a) { return a.map(function (x) { return x & 255; }); }          // Google liefert Bytes mit Vorzeichen
+function sb(a) { return a.map(function (x) { return x > 127 ? x - 256 : x; }); }
+function textBytes(s) { return ub(Utilities.newBlob(s).getBytes()); }
+function sha256(x) { return ub(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, typeof x === 'string' ? x : sb(x))); }
+function hmac(key, data) { return ub(Utilities.computeHmacSha256Signature(sb(data), sb(key))); }
+function b64url(bytes) { return Utilities.base64EncodeWebSafe(sb(bytes)).replace(/=+$/, ''); }
+function b64urlZuBytes(s) { while (s.length % 4) s += '='; return Utilities.base64DecodeWebSafe(s); }
+function bytesZuZahl(b) { let n = 0n; for (let i = 0; i < b.length; i++) n = (n << 8n) | BigInt(b[i]); return n; }
+function zahlZuBytes(n) { const out = []; for (let i = 0; i < 32; i++) { out.unshift(Number(n & 255n)); n >>= 8n; } return out; }
+
+/* ================= ECDSA P-256 (ES256) ================= */
+const EC = {
+  p: 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn,
+  n: 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n,
+  gx: 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,
+  gy: 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n
+};
+function md(a, m) { const r = a % m; return r < 0n ? r + m : r; }
+function modPow(b, e, m) { let r = 1n; b = md(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
+function inv(a, m) { return modPow(a, m - 2n, m); }
+function jDbl(P) {
+  if (!P) return null;
+  const p = EC.p, X = P[0], Y = P[1], Z = P[2];
+  if (Y === 0n) return null;
+  const delta = Z * Z % p, gamma = Y * Y % p, beta = X * gamma % p;
+  const alpha = 3n * md(X - delta, p) % p * ((X + delta) % p) % p;
+  const X3 = md(alpha * alpha - 8n * beta, p);
+  const Z3 = md((Y + Z) * (Y + Z) - gamma - delta, p);
+  const Y3 = md(alpha * md(4n * beta - X3, p) - 8n * gamma * gamma, p);
+  return [X3, Y3, Z3];
+}
+function jAdd(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  const p = EC.p;
+  const Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
+  const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p;
+  const S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
+  if (U1 === U2) return S1 === S2 ? jDbl(P) : null;
+  const H = md(U2 - U1, p), I = 4n * H * H % p, J = H * I % p, r = 2n * md(S2 - S1, p) % p, V = U1 * I % p;
+  const X3 = md(r * r - J - 2n * V, p);
+  const Y3 = md(r * md(V - X3, p) - 2n * S1 * J, p);
+  const Z3 = md(((P[2] + Q[2]) * (P[2] + Q[2]) - Z1Z1 - Z2Z2) * H, p);
+  return [X3, Y3, Z3];
+}
+function ecMal(k, A) {
+  let R = null, Q = [A[0], A[1], 1n];
+  while (k > 0n) { if (k & 1n) R = jAdd(R, Q); Q = jDbl(Q); k >>= 1n; }
+  if (!R) return null;
+  const zi = inv(R[2], EC.p), zi2 = zi * zi % EC.p;
+  return [R[0] * zi2 % EC.p, R[1] * zi2 % EC.p * zi % EC.p];
+}
+function ecdsaSign(d, msgBytes) {
+  const n = EC.n;
+  const h = sha256(msgBytes);
+  const e = md(bytesZuZahl(h), n);
+  // RFC 6979: deterministisches k (kein Zufall nötig, sicher)
+  const x = zahlZuBytes(d), h1 = zahlZuBytes(e);
+  let V = new Array(32).fill(1), K = new Array(32).fill(0);
+  K = hmac(K, V.concat([0], x, h1)); V = hmac(K, V);
+  K = hmac(K, V.concat([1], x, h1)); V = hmac(K, V);
+  for (; ;) {
+    V = hmac(K, V);
+    const k = bytesZuZahl(V);
+    if (k > 0n && k < n) {
+      const R = ecMal(k, [EC.gx, EC.gy]);
+      const r = md(R[0], n);
+      const s = md(inv(k, n) * (e + r * d), n);
+      if (r !== 0n && s !== 0n) return zahlZuBytes(r).concat(zahlZuBytes(s));
+    }
+    K = hmac(K, V.concat([0])); V = hmac(K, V);
+  }
 }

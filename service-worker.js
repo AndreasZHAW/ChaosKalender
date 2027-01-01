@@ -1,7 +1,7 @@
 // ChaosKalender Service Worker
 // WICHTIG: CACHE_NAME bei jedem Deployment hochzählen (v5, v6, ...),
 // sonst bleiben alte Dateien im Cache hängen und Updates kommen nicht an.
-const CACHE_NAME = 'chaoskalender-v108';
+const CACHE_NAME = 'chaoskalender-v109';
 // Eigener, dauerhafter Zwischenspeicher für unveränderliche Bibliotheken (bleibt über Updates erhalten).
 const LIB_CACHE = 'chaoskalender-libs-1';
 const ASSETS = [
@@ -80,4 +80,31 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(event.request))
   );
+});
+
+// ---- Mitteilungen (Web-Push) ----
+// Der Inhalt kommt verschlüsselt an; der Browser entschlüsselt ihn automatisch.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { t: 'ChaosKalender', b: event.data ? event.data.text() : '' }; }
+  const ziel = (typeof d.u === 'string' && d.u.startsWith(self.registration.scope)) ? d.u : self.registration.scope;
+  event.waitUntil(self.registration.showNotification(String(d.t || 'ChaosKalender').slice(0, 120), {
+    body: String(d.b || '').slice(0, 600),
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: String(d.tag || 'ck'),
+    renotify: true,
+    data: { url: ziel }
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const ziel = (event.notification.data && event.notification.data.url) || self.registration.scope;
+  event.waitUntil((async () => {
+    const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const f of fenster) {
+      if (f.url.startsWith(self.registration.scope)) { await f.focus(); f.postMessage({ typ: 'ck-link', url: ziel }); return; }
+    }
+    await self.clients.openWindow(ziel);
+  })());
 });
