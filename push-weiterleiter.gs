@@ -1,6 +1,6 @@
 /**
  * ChaosKalender – Push-Weiterleiter (Google Apps Script)
- * Version 2 · 01.01.2027 – Web-Push direkt aufs Handy, ohne ntfy
+ * Version 2.1 · 01.01.2027 – Web-Push direkt aufs Handy, ohne ntfy
  *
  * Was es macht:
  *  - Der ChaosKalender verschlüsselt jede Mitteilung selbst (nur das Ziel-Gerät
@@ -32,12 +32,15 @@ const KALENDER_ADRESSE = 'https://andreaszhaw.github.io/ChaosKalender';
 const MAX_PRO_STUNDE = 200;
 const PUSH_HOST_RE = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\/[A-Za-z0-9_:\/.%=+-]{10,800}$/;
 
+/* Grosse Zahlen: Apps Script versteht die Kurzschreibweise (Zahl mit n am Ende) nicht, darum als BigInt(...). */
+const B0 = BigInt(0), B1 = BigInt(1), B2 = BigInt(2), B3 = BigInt(3), B4 = BigInt(4), B8 = BigInt(8), B255 = BigInt(255);
+
 /* ================= Einrichten (einmal im Editor ausführen) ================= */
 function einrichten() {
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('vapid_d')) {
-    let d = 0n;
-    while (d <= 0n || d >= EC.n) {
+    let d = B0;
+    while (d <= B0 || d >= EC.n) {
       const seed = [Utilities.getUuid(), Utilities.getUuid(), Utilities.getUuid(), String(Date.now()), String(Math.random())].join('|');
       d = bytesZuZahl(sha256(seed));
     }
@@ -233,28 +236,28 @@ function sha256(x) { return ub(Utilities.computeDigest(Utilities.DigestAlgorithm
 function hmac(key, data) { return ub(Utilities.computeHmacSha256Signature(sb(data), sb(key))); }
 function b64url(bytes) { return Utilities.base64EncodeWebSafe(sb(bytes)).replace(/=+$/, ''); }
 function b64urlZuBytes(s) { while (s.length % 4) s += '='; return Utilities.base64DecodeWebSafe(s); }
-function bytesZuZahl(b) { let n = 0n; for (let i = 0; i < b.length; i++) n = (n << 8n) | BigInt(b[i]); return n; }
-function zahlZuBytes(n) { const out = []; for (let i = 0; i < 32; i++) { out.unshift(Number(n & 255n)); n >>= 8n; } return out; }
+function bytesZuZahl(b) { let n = B0; for (let i = 0; i < b.length; i++) n = (n << B8) | BigInt(b[i]); return n; }
+function zahlZuBytes(n) { const out = []; for (let i = 0; i < 32; i++) { out.unshift(Number(n & B255)); n >>= B8; } return out; }
 
 /* ================= ECDSA P-256 (ES256) ================= */
 const EC = {
-  p: 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn,
-  n: 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n,
-  gx: 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n,
-  gy: 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+  gx: BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+  gy: BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')
 };
-function md(a, m) { const r = a % m; return r < 0n ? r + m : r; }
-function modPow(b, e, m) { let r = 1n; b = md(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
-function inv(a, m) { return modPow(a, m - 2n, m); }
+function md(a, m) { const r = a % m; return r < B0 ? r + m : r; }
+function modPow(b, e, m) { let r = B1; b = md(b, m); while (e > B0) { if (e & B1) r = r * b % m; b = b * b % m; e >>= B1; } return r; }
+function inv(a, m) { return modPow(a, m - B2, m); }
 function jDbl(P) {
   if (!P) return null;
   const p = EC.p, X = P[0], Y = P[1], Z = P[2];
-  if (Y === 0n) return null;
+  if (Y === B0) return null;
   const delta = Z * Z % p, gamma = Y * Y % p, beta = X * gamma % p;
-  const alpha = 3n * md(X - delta, p) % p * ((X + delta) % p) % p;
-  const X3 = md(alpha * alpha - 8n * beta, p);
+  const alpha = B3 * md(X - delta, p) % p * ((X + delta) % p) % p;
+  const X3 = md(alpha * alpha - B8 * beta, p);
   const Z3 = md((Y + Z) * (Y + Z) - gamma - delta, p);
-  const Y3 = md(alpha * md(4n * beta - X3, p) - 8n * gamma * gamma, p);
+  const Y3 = md(alpha * md(B4 * beta - X3, p) - B8 * gamma * gamma, p);
   return [X3, Y3, Z3];
 }
 function jAdd(P, Q) {
@@ -264,15 +267,15 @@ function jAdd(P, Q) {
   const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p;
   const S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
   if (U1 === U2) return S1 === S2 ? jDbl(P) : null;
-  const H = md(U2 - U1, p), I = 4n * H * H % p, J = H * I % p, r = 2n * md(S2 - S1, p) % p, V = U1 * I % p;
-  const X3 = md(r * r - J - 2n * V, p);
-  const Y3 = md(r * md(V - X3, p) - 2n * S1 * J, p);
+  const H = md(U2 - U1, p), I = B4 * H * H % p, J = H * I % p, r = B2 * md(S2 - S1, p) % p, V = U1 * I % p;
+  const X3 = md(r * r - J - B2 * V, p);
+  const Y3 = md(r * md(V - X3, p) - B2 * S1 * J, p);
   const Z3 = md(((P[2] + Q[2]) * (P[2] + Q[2]) - Z1Z1 - Z2Z2) * H, p);
   return [X3, Y3, Z3];
 }
 function ecMal(k, A) {
-  let R = null, Q = [A[0], A[1], 1n];
-  while (k > 0n) { if (k & 1n) R = jAdd(R, Q); Q = jDbl(Q); k >>= 1n; }
+  let R = null, Q = [A[0], A[1], B1];
+  while (k > B0) { if (k & B1) R = jAdd(R, Q); Q = jDbl(Q); k >>= B1; }
   if (!R) return null;
   const zi = inv(R[2], EC.p), zi2 = zi * zi % EC.p;
   return [R[0] * zi2 % EC.p, R[1] * zi2 % EC.p * zi % EC.p];
@@ -289,11 +292,11 @@ function ecdsaSign(d, msgBytes) {
   for (; ;) {
     V = hmac(K, V);
     const k = bytesZuZahl(V);
-    if (k > 0n && k < n) {
+    if (k > B0 && k < n) {
       const R = ecMal(k, [EC.gx, EC.gy]);
       const r = md(R[0], n);
       const s = md(inv(k, n) * (e + r * d), n);
-      if (r !== 0n && s !== 0n) return zahlZuBytes(r).concat(zahlZuBytes(s));
+      if (r !== B0 && s !== B0) return zahlZuBytes(r).concat(zahlZuBytes(s));
     }
     K = hmac(K, V.concat([0])); V = hmac(K, V);
   }

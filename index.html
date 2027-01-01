@@ -11,7 +11,7 @@
 <script>try{ if(window.top !== window.self){ window.top.location = window.self.location; } }catch(e){ document.documentElement.style.display='none'; }</script>
 <title>ChaosKalender</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#C0392B">
+<meta name="theme-color" content="#4A6A8A">
 <script>/* Schnellstart: war diese Person schon angemeldet, zeigen wir statt der Anmeldeseite sofort einen Ladebildschirm. */
 try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement.classList.add('ck-schnell'); }catch(e){}</script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -3739,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v110 · 01.01.2027';
+const APP_VERSION = 'v111 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3760,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=110').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=111').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
