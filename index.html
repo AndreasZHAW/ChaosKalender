@@ -3739,7 +3739,7 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v109 · 01.01.2027';
+const APP_VERSION = 'v110 · 01.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
@@ -3760,7 +3760,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=109').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=110').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
@@ -6854,6 +6854,7 @@ async function renderKonto(zielId){
           <li>Hier auf <b>„Mitteilungen einschalten“</b> tippen und bei der Frage <b>„Zulassen“</b> wählen.</li>
           <li><b>„Test an meine Geräte“</b> antippen – die Mitteilung sollte gleich erscheinen.</li>
         </ol></div>
+        <div><b>Mac:</b> In Safari oder Chrome hier „Mitteilungen einschalten“ → „Erlauben“.</div>
         <div><b>iPhone / iPad</b> (ab iOS 16.4):<ol>
           <li>Den Kalender in <b>Safari</b> öffnen, unten auf den <b>Teilen-Knopf</b> (Quadrat mit Pfeil) tippen → <b>„Zum Home-Bildschirm“</b> → „Hinzufügen“.</li>
           <li>Den ChaosKalender <b>vom Home-Bildschirm</b> öffnen (nicht aus Safari) und anmelden.</li>
@@ -7353,26 +7354,49 @@ async function pushAboAuffrischen(){
   } catch(e){ console.warn('Push auffrischen:', e.message); }
 }
 /* Einladung zum Einschalten (einmal, bis man es macht oder "Später" wählt – dann wieder nach 3 Tagen). */
+function iosVersion(){
+  const m = /OS (\d+)[_.](\d+)/.exec(navigator.userAgent);
+  return (m && /iPhone|iPad|iPod/.test(navigator.userAgent)) ? [parseInt(m[1],10), parseInt(m[2],10)] : null;   // iPad im Desktop-Modus: unbekannt
+}
+function iosZuAlt(){ const v = iosVersion(); return !!v && (v[0] < 16 || (v[0] === 16 && v[1] < 4)); }
+function istIOSFremdbrowser(){ return /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent); }
 function pushBannerZeigen(){
   try{
-    if(!pushMoeglich() && !istIOS()) return;
-    if(typeof Notification !== 'undefined' && Notification.permission !== 'default') return;
-    if(hatPushGeraet()) return;
     const spaeter = parseInt(localStorage.getItem('chaos_push_banner_spaeter')||'0',10)||0;
-    if(Date.now() < spaeter) return;
-    if(document.getElementById('pushBanner')) return;
-    const iosOhne = istIOS() && !istInstalliert();
+    if(Date.now() < spaeter || document.getElementById('pushBanner')) return;
+    const iosOhne = istIOS() && (!istInstalliert() || !pushMoeglich());
+    if(!iosOhne){
+      if(!pushMoeglich()) return;
+      if(Notification.permission !== 'default') return;
+      if(hatPushGeraet()) return;
+    }
     const d = document.createElement('div');
     d.id = 'pushBanner';
-    d.style.cssText = 'position:fixed; left:12px; right:12px; bottom:86px; max-width:440px; margin:0 auto; z-index:900; background:#fff; border:1px solid #D8D2C4; border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.18); padding:12px 14px; font-size:14px; line-height:1.35;';
-    d.innerHTML = iosOhne
-      ? `<b>🔔 Mitteilungen aufs iPhone?</b><br>Tippe unten in Safari auf den Teilen-Knopf → <b>„Zum Home-Bildschirm“</b>. Öffne den ChaosKalender dann vom Home-Bildschirm und schalte unter ⚙️ die Mitteilungen ein.<div style="text-align:right; margin-top:8px;"><button class="cr-save" onclick="pushBannerSpaeter()">Verstanden</button></div>`
-      : `<b>🔔 Mitteilungen einschalten?</b><br>Dann meldet sich der ChaosKalender, wenn eine Nachricht oder Anfrage für dich kommt.<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;"><button class="cr-del" onclick="pushBannerSpaeter()">Später</button><button class="cr-save" onclick="pushEinschaltenBanner()">Einschalten</button></div>`;
+    d.style.cssText = 'position:fixed; left:12px; right:12px; bottom:86px; max-width:460px; margin:0 auto; z-index:900; background:#fff; border:1px solid #D8D2C4; border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.18); padding:12px 14px; font-size:14px; line-height:1.4;';
+    const spaeterKnopf = `<button class="cr-del" onclick="pushBannerSpaeter()">Später</button>`;
+    if(iosOhne && iosZuAlt()){
+      const v = iosVersion();
+      d.innerHTML = `<b>📱 iPhone/iPad: Mitteilungen noch nicht möglich</b><br>Dein Gerät hat iOS ${v[0]}.${v[1]}. Mitteilungen vom ChaosKalender gehen erst ab <b>iOS 16.4</b>.<br>So aktualisierst du: <b>Einstellungen → Allgemein → Softwareupdate</b>. Der Kalender selbst funktioniert auch ohne.<div style="text-align:right; margin-top:8px;">${spaeterKnopf}</div>`;
+    } else if(iosOhne){
+      d.innerHTML = `<b>📱 iPhone/iPad: so bekommst du Mitteilungen</b>
+        <ol style="margin:6px 0 0 18px; padding:0;">
+          ${istIOSFremdbrowser() ? '<li>Diese Seite in <b>Safari</b> öffnen (nicht Chrome/Firefox): Adresse kopieren und in Safari einfügen.</li>' : ''}
+          <li>Unten in Safari auf den <b>Teilen-Knopf</b> tippen (Quadrat mit Pfeil nach oben ⬆️).</li>
+          <li>Nach unten scrollen → <b>„Zum Home-Bildschirm“</b> → <b>„Hinzufügen“</b>.</li>
+          <li>Den <b>ChaosKalender vom Home-Bildschirm</b> öffnen (nicht mehr aus Safari) und anmelden.</li>
+          <li>Dort erscheint diese Meldung wieder mit <b>„Einschalten“</b> → <b>„Erlauben“</b>.</li>
+        </ol>
+        <div style="font-size:12px; color:var(--ink-soft); margin-top:6px;">Apple erlaubt Mitteilungen von Webseiten nur so. Ohne diesen Schritt kommen keine Mitteilungen aufs iPhone.</div>
+        <div style="text-align:right; margin-top:8px;">${spaeterKnopf}</div>`;
+      try{ if(!localStorage.getItem('chaos_ios_hinweis_geloggt')){ localStorage.setItem('chaos_ios_hinweis_geloggt','1'); if(window.logEvent) window.logEvent('push_ios_anleitung', {installiert: istInstalliert(), version: (iosVersion()||['?']).join('.')}); } }catch(e){}
+    } else {
+      d.innerHTML = `<b>🔔 Mitteilungen einschalten?</b><br>Dann meldet sich der ChaosKalender, wenn eine Nachricht oder Anfrage für dich kommt.${istIOS() ? ' Bei der Frage von Apple bitte <b>„Erlauben“</b> wählen.' : ''}<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">${spaeterKnopf}<button class="cr-save" onclick="pushEinschaltenBanner()">Einschalten</button></div>`;
+    }
     document.body.appendChild(d);
   }catch(e){}
 }
 function hatPushGeraet(){ return (window.pushAbos[window.myUid]||[]).some(a=> a.geraetId === geraetId()); }
-window.pushBannerSpaeter = function(){ try{ localStorage.setItem('chaos_push_banner_spaeter', String(Date.now() + 3*86400000)); }catch(e){} const b = document.getElementById('pushBanner'); if(b) b.remove(); };
+window.pushBannerSpaeter = function(){ try{ localStorage.setItem('chaos_push_banner_spaeter', String(Date.now() + (istIOS() && !istInstalliert() ? 1 : 3)*86400000)); }catch(e){} const b = document.getElementById('pushBanner'); if(b) b.remove(); };
 window.pushEinschaltenBanner = async function(){
   const b = document.getElementById('pushBanner');
   let erlaubnis = Notification.permission;
@@ -7485,9 +7509,11 @@ async function aktualisiereNtfyBereich(){
   let sub = null; try{ sub = await geraetAbo(); }catch(e){}
   const hier = !!sub && meine.some(a=> a.endpoint === sub.endpoint);
   if(!pushMoeglich()){
-    status = istIOS() ? '📱 Auf dem iPhone/iPad gehen Mitteilungen nur, wenn der Kalender <b>auf dem Home-Bildschirm</b> ist (Anleitung unten).' : '🔕 Dieser Browser kann keine Mitteilungen empfangen.';
+    status = istIOS() ? (iosZuAlt() ? '📱 Mitteilungen gehen auf dem iPhone/iPad erst ab <b>iOS 16.4</b>. Einstellungen → Allgemein → Softwareupdate.' : '📱 Auf dem iPhone/iPad gehen Mitteilungen nur, wenn der Kalender <b>auf dem Home-Bildschirm</b> ist (Anleitung unten).') : '🔕 Dieser Browser kann keine Mitteilungen empfangen.';
+  } else if(istIOS() && iosZuAlt()){
+    status = '📱 Mitteilungen gehen auf dem iPhone/iPad erst ab <b>iOS 16.4</b>. Einstellungen → Allgemein → Softwareupdate.';
   } else if(istIOS() && !istInstalliert()){
-    status = '📱 Zuerst den Kalender <b>zum Home-Bildschirm hinzufügen</b> und von dort öffnen (Anleitung unten).';
+    status = '📱 Zuerst den Kalender ' + (istIOSFremdbrowser() ? 'in <b>Safari</b> öffnen, dann ' : '') + '<b>zum Home-Bildschirm hinzufügen</b> und von dort öffnen (Anleitung unten).';
   } else if(Notification.permission === 'denied'){
     status = '🚫 Mitteilungen sind für diese Seite <b>blockiert</b>. In den Browser-/Handy-Einstellungen wieder erlauben, dann hier einschalten.';
     knoepfe = `<button class="cr-save" onclick="pushEinschalten()">Nochmals versuchen</button>`;
