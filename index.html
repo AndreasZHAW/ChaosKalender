@@ -69,6 +69,24 @@ try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement
   .view-toggle button.active{background:var(--panel); color:var(--ink);}
 
   .test-row{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  .tb7{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
+  .tb7-rechts{display:flex; gap:6px; align-items:center; margin-left:auto;}
+  .tb7-btn{border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:600; color:var(--ink-soft); cursor:pointer; font-family:inherit; line-height:1.2;}
+  .tb7-btn:hover{border-color:#CFCAC0;}
+  .tb7-btn.tb7-heute{color:var(--ink);}
+  .tb7-btn.aktiv{background:var(--line); color:var(--ink); border-color:var(--line);}
+  .tb7-btn.compact-toggle-btn.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+  .tb7-mehr{padding:6px 9px;}
+  .tb7-pfeil{display:inline-block; transition:transform .15s; font-size:14px; line-height:10px; position:relative; top:-2px;}
+  .tb7-mehr[aria-expanded="true"] .tb7-pfeil{transform:rotate(180deg); top:2px;}
+  .tb7-erw{display:none; justify-content:flex-end; gap:6px; margin:-4px 0 10px;}
+  .tb7-erw.offen{display:flex;}
+  .tb7-panel{display:none; border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:4px 12px 8px; margin:-2px 0 12px;}
+  .tb7-panel.offen{display:block;}
+  .tb7-panel .legend{margin-bottom:6px; gap:8px;}
+  .tb7-knoepfe{gap:6px !important;}
+  @media (max-width:480px){ .tb7{flex-wrap:nowrap; gap:6px;} .tb7 .view-toggle button{padding:6px 7px; font-size:12px;} .tb7-rechts{gap:4px;} .tb7-btn{padding:6px 7px; font-size:12px;} .tb7-mehr{padding:6px 7px;} }
+  @media (max-width:350px){ .tb7{flex-wrap:wrap;} }
   .test-btn{font-size:12px; padding:5px 10px; border-radius:6px; border:1px dashed var(--line); background:var(--panel); color:var(--ink-soft); cursor:pointer;}
 
   .legend{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:11.5px; color:var(--ink-soft);}
@@ -78,7 +96,7 @@ try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement
   .legend.admin-mode .legend-item.viewas:hover{background:var(--line);}
   .legend-item.viewas.active-view, .kids-legend .legend-item.viewas.active-view{background:var(--ink); color:#fff; font-weight:600; border-color:var(--ink);}
   .ansicht-head{font-size:10.5px; font-weight:700; color:var(--ink-soft); margin:12px 0 5px;}
-  .legend-details .legend{margin-bottom:6px; gap:8px;}
+  .legend-details .legend, .tb7-panel .legend{margin-bottom:6px; gap:8px;}
   .kids-legend .legend-item.viewas{cursor:pointer; border:1px solid var(--line); background:var(--panel); padding:5px 10px;}
   .hi-hint{font-size:11.5px; color:var(--ink-soft); margin:2px 0 10px; line-height:1.4;}
   .ansicht-hint{font-size:10.5px; color:var(--ink-soft); line-height:1.5; margin:2px 0 4px;}
@@ -831,24 +849,27 @@ try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement
       <div class="period-label" id="periodLabel"></div>
       <button onclick="shiftPeriod(1)">→</button>
     </div>
+  </div>
+
+  <!-- Leiste (Design 7): links "wie man schaut", rechts "was man tut". Erweitert: Legende + Ansicht -->
+  <div class="tb7">
     <div class="view-toggle" id="viewToggle">
       <button data-view="tag" onclick="setView('tag')">Tag</button>
-      <button class="active" data-view="woche" onclick="setView('woche')">Woche</button>
       <button data-view="swipe" onclick="setView('swipe')">Swipe</button>
+      <button class="active" data-view="woche" onclick="setView('woche')">Woche</button>
       <button data-view="monat" onclick="setView('monat')">Monat</button>
-      <button data-view="alle" id="allColsBtn" onclick="setView('alle')" style="display:none;">Alle Spalten</button>
+    </div>
+    <div class="tb7-rechts">
+      <button class="tb7-btn tb7-heute" onclick="jumpToToday()">Heute</button>
+      <button class="tb7-btn compact-toggle-btn" id="compactBtn" onclick="toggleCompactView()" title="Zwischen Detail-Ansicht (8-20 Uhr) und ganzem Tag umschalten">Full Day</button>
+      <button class="tb7-btn tb7-mehr" id="tbMehrBtn" onclick="tbErweitertUmschalten()" aria-expanded="false" aria-label="Legende und Ansicht zeigen" title="Legende und Ansicht"><span class="tb7-pfeil">⌄</span></button>
     </div>
   </div>
-
-  <div class="test-row">
-    <button class="test-btn" onclick="jumpToToday()">Heute</button>
-    <button class="test-btn" id="wuebBtn" onclick="oeffneWochenueberblick()">📋 Woche</button>
-    <button class="test-btn" id="nextHolBtn" onclick="jumpToNextHoliday(1)">…</button>
-    <button class="compact-toggle-btn" id="compactBtn" onclick="toggleCompactView()" title="Zwischen Detail-Ansicht (8-20 Uhr) und ganzem Tag umschalten">Full Day</button>
+  <div class="tb7-erw" id="tbErweitert">
+    <button class="tb7-btn" id="tbLegendeBtn" onclick="tbPanel('legende')" aria-expanded="false">Legende</button>
+    <button class="tb7-btn" id="tbAnsichtBtn" onclick="tbPanel('ansicht')" aria-expanded="false">Ansicht</button>
   </div>
-
-  <details class="legend-details" ontoggle="if(!this.open) ansichtZuruecksetzen()">
-    <summary>☰ Ansicht</summary>
+  <div class="tb7-panel" id="tbPanelLegende">
     <div class="ansicht-head">Farbige Linie am Tagesrand</div>
     <div class="legend" id="legendRow">
       <div class="legend-item viewas" data-person="a" onclick="viewAsPerson('a')"><span class="dot" style="background:var(--a)"></span>Janine</div>
@@ -864,6 +885,14 @@ try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement
       <div class="legend-item"><span class="feld" style="background:var(--b-bg); border-color:#8DB0E0;"></span>von Andi</div>
       <div class="legend-item"><span class="feld" style="background:var(--a-bg); border-color:#E5A79F;"></span>von Janine</div>
     </div>
+  </div>
+  <div class="tb7-panel" id="tbPanelAnsicht">
+    <div class="ansicht-head" style="margin-top:2px;">Übersicht &amp; springen</div>
+    <div class="legend tb7-knoepfe">
+      <button class="tb7-btn" id="wuebBtn" onclick="oeffneWochenueberblick()">📋 Wochenüberblick</button>
+      <button class="tb7-btn" id="nextHolBtn" onclick="jumpToNextHoliday(1)">…</button>
+      <button class="tb7-btn" data-view="alle" id="allColsBtn" onclick="setView('alle')" style="display:none;">Alle Spalten</button>
+    </div>
     <div class="ansicht-head">Weitere Ansichten</div>
     <div class="ansicht-hint">Tippen = Ansicht an, nochmals tippen oder Menü zuklappen = zurück. Kinder: Fächer statt Schulzeit. Partner: nur „oben“ (Andi) / „unten“ (Janine), ohne Uhrzeiten und Namen. Farbige Fläche im Tag = Termin (Schule, Hort, Club …) – antippen für Details.</div>
     <div class="legend kids-legend" id="kidsLegendRow">
@@ -872,7 +901,7 @@ try{ if(localStorage.getItem('chaos_angemeldet')==='1') document.documentElement
       <div class="legend-item viewas" data-person="partner" id="partnerChip" onclick="togglePartnerView()"><span class="dot" style="background:var(--ink-soft)"></span>👥 Partner</div>
     </div>
 
-  </details>
+  </div>
   <div id="viewAsHint" style="display:none; font-size:11px; color:var(--pending); margin:4px 0 6px;">
     👁 Ansicht: <b id="viewAsName"></b> · <span style="text-decoration:underline; cursor:pointer;" onclick="viewAsPerson(null)" id="viewAsBackLink">✕ zurück</span>
   </div>
@@ -2002,6 +2031,33 @@ function toggleCompactView(){
   render();
 }
 
+/* Leiste: "Erweitert" (Pfeil) zeigt Legende + Ansicht; gemerkt pro Gerät. */
+function tbErweitertSetzen(offen){
+  const erw = document.getElementById('tbErweitert'), btn = document.getElementById('tbMehrBtn');
+  if(!erw || !btn) return;
+  erw.classList.toggle('offen', offen);
+  btn.setAttribute('aria-expanded', offen ? 'true' : 'false');
+  btn.classList.toggle('aktiv', offen);
+  if(!offen) tbPanel(null);
+  try{ localStorage.setItem('chaos_tb_erweitert', offen ? '1' : '0'); }catch(e){}
+}
+function tbErweitertUmschalten(){
+  const erw = document.getElementById('tbErweitert');
+  tbErweitertSetzen(!(erw && erw.classList.contains('offen')));
+}
+let tbOffenesPanel = null;
+function tbPanel(name){
+  const neu = (name && name === tbOffenesPanel) ? null : name;   // nochmals tippen = zu
+  const warAnsicht = tbOffenesPanel === 'ansicht' || tbOffenesPanel === 'legende';
+  tbOffenesPanel = neu;
+  [['legende','tbPanelLegende','tbLegendeBtn'],['ansicht','tbPanelAnsicht','tbAnsichtBtn']].forEach(([n,pid,bid])=>{
+    const p = document.getElementById(pid), b = document.getElementById(bid);
+    if(p) p.classList.toggle('offen', neu === n);
+    if(b){ b.classList.toggle('aktiv', neu === n); b.setAttribute('aria-expanded', neu === n ? 'true' : 'false'); }
+  });
+  if(warAnsicht && !neu && typeof ansichtZuruecksetzen === 'function') ansichtZuruecksetzen();   // wie früher beim Zuklappen
+}
+document.addEventListener('DOMContentLoaded', ()=>{ let o = false; try{ o = localStorage.getItem('chaos_tb_erweitert') === '1'; }catch(e){} tbErweitertSetzen(o); });
 function setAdminUIState(isAdmin){
   isAdminUser = isAdmin;
   const btn = document.getElementById('allColsBtn');
@@ -2056,7 +2112,7 @@ function setRole(r){
 }
 function setView(v){
   currentView = v;
-  document.querySelectorAll('#viewToggle button').forEach(b=>b.classList.toggle('active', b.dataset.view===v));
+  document.querySelectorAll('#viewToggle button, #allColsBtn').forEach(b=>b.classList.toggle(b.id==='allColsBtn'?'aktiv':'active', b.dataset.view===v));
   const nav = document.getElementById('periodNav');
   if(nav) nav.style.display = v==='swipe' ? 'none' : 'flex';
   render();
@@ -3739,14 +3795,14 @@ function renderAllColumns(){
   return html;
 }
 
-const APP_VERSION = 'v111 · 01.01.2027';
+const APP_VERSION = 'v112 · 02.01.2027';
 document.getElementById('versionTag').textContent = APP_VERSION;
 if(document.getElementById('adminVersionTag')) document.getElementById('adminVersionTag').textContent = APP_VERSION;
 
 setAdminUIState(true);
 updateHolidayButtons();
 checkDesktopSiteMode();
-document.querySelectorAll('#viewToggle button').forEach(b=>b.classList.toggle('active', b.dataset.view===currentView));
+document.querySelectorAll('#viewToggle button, #allColsBtn').forEach(b=>b.classList.toggle(b.id==='allColsBtn'?'aktiv':'active', b.dataset.view===currentView));
 const navInit = document.getElementById('periodNav');
 if(navInit) navInit.style.display = currentView==='swipe' ? 'none' : 'flex';
 // Zoom-Knöpfe wurden entfernt (halfen nicht) - evtl. alten gespeicherten
@@ -3760,7 +3816,7 @@ render();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js?v=111').catch(err => {
+    navigator.serviceWorker.register('service-worker.js?v=112').catch(err => {
       console.log('Service Worker Registrierung fehlgeschlagen:', err);
     });
   });
